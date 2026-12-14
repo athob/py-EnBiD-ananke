@@ -172,6 +172,12 @@ Scorecard also lists a few findings that are accepted rather than fixed, each fo
   this lock run on Linux only, and the release is built on Python 3.12 (`cd.yml`), with the
   setuptools that its build environment resolves, which has the fixes. `check_dist.py` also
   refuses an sdist that carries EnBiD, the one thing `MANIFEST.in` has to keep out.
+- **CodeQL, `py/tarslip` in `src/tests/test_build_flow.py`**: the test extracts the sdist it has
+  just built from a copy of this repository into a temporary folder it creates, and CodeQL
+  cannot tell that archive from an untrusted one. The `filter` argument that makes
+  `extractall` safe does not exist in every release of Python 3.8 and 3.9. If the alert comes
+  back after a change moves the line, dismiss it again as "used in tests" with
+  `gh api -X PATCH repos/athob/py-EnBiD-ananke/code-scanning/alerts/NUMBER -f state=dismissed -f dismissed_reason="used in tests" -f dismissed_comment="Test code: the archive is the sdist the test has just built, extracted into a temporary folder it creates."`.
 
 An alert is identified by the place it is raised at, so a dismissed one comes back as a new
 alert when a change moves its line. Check the list of open alerts first, then dismiss the
