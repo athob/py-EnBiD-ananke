@@ -42,6 +42,8 @@ WHEEL_REQUIRED = [
     *EXECUTABLES,
 ]
 SDIST_REQUIRED = [  # relative to the directory the sdist unpacks into
+    "LICENSE",
+    "COPYRIGHT",
     "setup.py",
     "README.md",
     "src/_build_utils.py",
@@ -60,6 +62,9 @@ def check_wheel(path):
     for name in EXECUTABLES:
         if name in infos and not (infos[name].external_attr >> 16) & 0o111:
             problems.append(f"{path.name}: {name} is not executable")
+    for license_file in ("LICENSE", "COPYRIGHT"):  # in the .dist-info folder, or in its licenses/ folder (setuptools 77)
+        if not any(n.split("/", 1)[0].endswith(".dist-info") and n.rsplit("/", 1)[-1] == license_file for n in infos):
+            problems.append(f"{path.name}: missing {license_file} in its .dist-info folder")
     if not any(n.startswith(f"{ENBID_DIR}/") and n.rsplit("/", 1)[-1] == "COPYING" for n in infos):
         print(f"::warning::{path.name}: EnBiD's COPYING is not in {ENBID_DIR}/")
     return problems

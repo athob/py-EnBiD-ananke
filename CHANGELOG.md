@@ -20,6 +20,8 @@ from the release notes and the history. The package did not start with 0.2.0: it
   warning fails both builds. A test keeps the two builds the same.
 - The test jobs of CI for Python 3.8 and 3.9 run on `ubuntu-24.04` instead of `ubuntu-22.04`,
   whose runner image GitHub retires in April 2027.
+- The sdist and the wheel hold `COPYRIGHT` as well as `LICENSE`, and the check of the distributions
+  in CI asks for both.
 
 ### Fixed
 

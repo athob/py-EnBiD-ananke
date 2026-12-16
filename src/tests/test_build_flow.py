@@ -241,6 +241,17 @@ def test_the_wheel_and_the_sdist_hold_the_marker_of_the_type_hints():
     assert 'src/enbid_ananke/py.typed' in flows_['sdist'] and 'src/enbid_ananke/py.typed' in flows_['dirty_sdist']
 
 
+def test_the_sdist_and_the_wheel_hold_the_license_and_the_copyright():
+    # the headers of the files say that both are at the root of the source tree: setuptools takes LICENSE by itself, and
+    # COPYRIGHT only because setup.cfg names it; the wheel has them in its .dist-info folder, at its root or in licenses/
+    flows_ = flows()
+    for sdist in (flows_['sdist'], flows_['dirty_sdist']):
+        assert 'LICENSE' in sdist and 'COPYRIGHT' in sdist
+    for wheel in (flows_['wheel'], flows_['wheel_from_sdist']):
+        for name in ('LICENSE', 'COPYRIGHT'):
+            assert any(n.split('/', 1)[0].endswith('.dist-info') and n.rsplit('/', 1)[-1] == name for n in wheel), name
+
+
 def test_the_sdist_holds_nothing_of_enbid_and_what_building_from_it_needs():
     sdist = flows()['sdist']
     assert not [name for name in sdist if 'Enbid-2.0' in name]              # EnBiD is downloaded when it is built
