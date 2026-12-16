@@ -25,6 +25,7 @@ from the release notes and the history. The package did not start with 0.2.0: it
 
 - `RELEASING.md` says that the TestPyPI and PyPI jobs do not wait for each other, where it
   said that PyPI comes after TestPyPI, and its examples use `1.0.0` instead of `0.3.4`.
+- The CD workflow file ends with a newline, as the other files of the repository do.
 
 ## [1.0.0] - 2026-11-02
 
