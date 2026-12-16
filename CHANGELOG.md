@@ -21,6 +21,11 @@ from the release notes and the history. The package did not start with 0.2.0: it
 - The test jobs of CI for Python 3.8 and 3.9 run on `ubuntu-24.04` instead of `ubuntu-22.04`,
   whose runner image GitHub retires in April 2027.
 
+### Fixed
+
+- `RELEASING.md` says that the TestPyPI and PyPI jobs do not wait for each other, where it
+  said that PyPI comes after TestPyPI, and its examples use `1.0.0` instead of `0.3.4`.
+
 ## [1.0.0] - 2026-11-02
 
 The first stable release. The interface is stable from here on: Semantic Versioning applies, and a
