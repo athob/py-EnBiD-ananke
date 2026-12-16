@@ -18,6 +18,8 @@ from the release notes and the history. The package did not start with 0.2.0: it
 - Read the Docs builds the documentation with the same Python (3.12) and the same locked
   tools as the docs job of CI, where it used Python 3.9 and tools that were not pinned, and a
   warning fails both builds. A test keeps the two builds the same.
+- The test jobs of CI for Python 3.8 and 3.9 run on `ubuntu-24.04` instead of `ubuntu-22.04`,
+  whose runner image GitHub retires in April 2027.
 
 ## [1.0.0] - 2026-11-02
 
