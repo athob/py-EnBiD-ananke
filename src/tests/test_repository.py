@@ -657,3 +657,16 @@ def test_changelog_tells_what_came_before_0_2_0():
     assert re.search(r"^## Before 0\.2\.0$", text, flags=re.MULTILINE)
     for tag in ("v0.0.0-alpha", "v0.1.3-beta", "v0.2.0b3"):
         assert tag in text
+
+
+def test_editorconfig_asks_of_json_files_the_indent_that_zenodo_json_has():
+    # the one JSON file of the repository: what .editorconfig asks of JSON (its default, unless a section for JSON says
+    # otherwise) is what the file is written with
+    indent = min(len(line) - len(line.lstrip(" ")) for line in read(".zenodo.json").splitlines() if line.startswith(" "))
+    sections = re.findall(r"^\[([^\]]+)\]\n((?:(?!\[).*\n)*)", read(".editorconfig"), flags=re.MULTILINE)
+    asked = None
+    for header, body in sections:
+        size = re.search(r"^indent_size = (\d+)", body, flags=re.MULTILINE)
+        if size and (header == "*" or "json" in header):
+            asked = int(size.group(1))
+    assert asked == indent
