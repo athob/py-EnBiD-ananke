@@ -28,6 +28,8 @@ from the release notes and the history. The package did not start with 0.2.0: it
 - `RELEASING.md` says that the TestPyPI and PyPI jobs do not wait for each other, where it
   said that PyPI comes after TestPyPI, and its examples use `1.0.0` instead of `0.3.4`.
 - The CD workflow file ends with a newline, as the other files of the repository do.
+- The Zenodo badge of the README is the stable one of the DOI of all versions, `10.5281/zenodo.13937082`, and a test
+  keeps it so.
 
 ## [1.0.0] - 2026-11-02
 

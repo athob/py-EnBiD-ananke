@@ -3,7 +3,7 @@
 [![PyPI - Version](https://img.shields.io/pypi/v/enbid_ananke)](https://pypi.org/project/enbid-ananke/)
 [![CI](https://github.com/athob/py-EnBiD-ananke/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/athob/py-EnBiD-ananke/actions/workflows/ci.yml)
 [![Documentation Status](https://readthedocs.org/projects/py-enbid-ananke/badge/?version=latest)](https://py-enbid-ananke.readthedocs.io/en/latest/?badge=latest)
-[![DOI](https://zenodo.org/badge/473607925.svg)](https://zenodo.org/badge/latestdoi/473607925)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.13937082.svg)](https://doi.org/10.5281/zenodo.13937082)
 [![License](https://img.shields.io/badge/license-GPL--2.0--or--later-blue.svg)](https://github.com/athob/py-EnBiD-ananke/blob/main/LICENSE)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/15711/badge)](https://www.bestpractices.dev/projects/15711)
 [![Slack](https://img.shields.io/badge/slack-chat-green.svg)](https://join.slack.com/t/ananke-users/shared_invite/zt-37wmyn7ki-kmroxUul2W_VdFlEt0qCig)
