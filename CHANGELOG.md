@@ -13,6 +13,8 @@ from the release notes and the history. The package did not start with 0.2.0: it
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-17
+
 ### Changed
 
 - Read the Docs builds the documentation with the same Python (3.12) and the same locked
@@ -275,7 +277,8 @@ use `setuptools` in place of `distutils`, reorganize the metadata, the constants
 utilities, revise the way the particles are centered on the most clustered structure in
 the data, and start the caching work, which was released in 0.2.1.
 
-[Unreleased]: https://github.com/athob/py-EnBiD-ananke/compare/v1.0.0...develop
+[Unreleased]: https://github.com/athob/py-EnBiD-ananke/compare/v1.0.1...develop
+[1.0.1]: https://github.com/athob/py-EnBiD-ananke/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/athob/py-EnBiD-ananke/compare/v0.3.3...v1.0.0
 [0.3.3]: https://github.com/athob/py-EnBiD-ananke/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/athob/py-EnBiD-ananke/compare/v0.3.1...v0.3.2
