@@ -322,9 +322,12 @@ def run_enbid(points: ArrayLike,
             compute mass-weighted densities. If None (default), an ASCII file
             is written and unit masses are assumed.
 
-        name : string, optional
-            Name of folder where EnBiD input files are located. Default to
-            None.
+        name : string
+            Folder in which the files of the run are written: the input
+            files, in a subfolder named after the data, the parameter file
+            and the output of EnBiD. It is needed: without it (None, which
+            is the default of the signature) ``NotImplementedError`` is
+            raised, as a temporary folder is not implemented yet.
 
         ngb : int, optional
             Number of neighbouring particles EnBiD should consider in the
@@ -341,18 +344,22 @@ def run_enbid(points: ArrayLike,
             Default to False.
         
         spatial_scale : float, optional
-            Scaling between position and velocity space where the scaling goes
-            as velocity = position/spatial_scale if spatial_scale is set
-            strictly positive, or velocity = position/std(position) if
-            spatial_scale is set to 0 (with std representing the standard
-            deviation for each coordinate). Default to 1 - TODO currently not
-            implemented.
+            Global scaling between the coordinates, applied before the tree
+            is built: with velocities, if spatial_scale is strictly positive,
+            the three position coordinates are divided by spatial_scale and
+            the velocities are left as they are (with positions only, it has
+            no effect); if it is 0, every coordinate is divided by its
+            standard deviation, relative to the largest of them. The
+            densities that come back are those of the coordinates as given.
+            Default to 1 (no scaling).
         
         part_boundary : int, optional
             Minimum number of particles which a node must contain to have a
             boundary correction applied to its surfaces during tree generation.
             Optimum choice should be the larger of 7 or d+1, where d is the
-            dimensionality of the space considered. Default to 7.
+            dimensionality of the space considered. With 1 the correction is
+            applied to the leaf nodes only, and with 0 it is not applied.
+            Default to 7.
         
         node_splitting_criterion : int (0, 1), optional
             Flag to allow for the node splitting to always split in priority
@@ -360,15 +367,21 @@ def run_enbid(points: ArrayLike,
             criteria splits each dimension alternately. Default to 1.
         
         cubic_cells : int (0, 1), optional
-            Flag to allow the node splitting to use position or velocity
-            subspaces rather than individual dimensions when generating cells.
-            Only work for 3 & 6 dimensional spaces. Default to 0 - TODO
-            currently not implemented.
+            Flag to make the node splitting choose the position or the
+            velocity subspace, rather than a single dimension, and then split
+            the axis of that subspace along which the particles of the node
+            are the most spread, which gives cubic cells in each of them. The
+            smoothing lengths are then the same along the three position
+            axes, and along the three velocity axes. Default to 0.
         
         median_splitting_on : int (0, 1), optional
-            Flag to allow for cell splitting to happen at the mean of data
-            points when building the tree for faster estimates. Default to 1
-            (requires EnBiD compiled with -DMEDIAN TODO).
+            Flag to make the cell splitting happen at the median of the
+            particles of the node, which halves their number, when building
+            the tree. If set to 0, the splitting happens instead at the mean,
+            which is faster to build, and the two sides can hold very
+            different numbers of particles. In both cases the cut is made
+            halfway between the two particles on either side of that
+            position. Default to 1.
         
         type_of_smoothing : int (0, 1, 2, 3, 4, 5), optional
             Type of smoothing used:
@@ -420,12 +433,14 @@ def run_enbid(points: ArrayLike,
         type_list_on : int (0, 1), optional
             Flag to extend the number of particle types on which EnBiD can
             run independent density estimations from the default 6 types of
-            GADGET formated data. Default to 0 - TODO currently not
-            implemented.
+            GADGET formated data, with a file that lists the number of
+            particles of each type, which this package does not write: it
+            has to stay 0, and a run stops if it is set to 1. Default to 0.
         
         periodic_boundary_on : int (0, 1), optional
-            Flag to allow periodic boundary conditions. Default to 0 - TODO
-            currently not implemented.
+            Flag to allow periodic boundary conditions, which the executables
+            of EnBiD that this package builds do not support: it has to stay
+            0, and a run stops if it is set to 1. Default to 0.
         
         Returns
         ----------
@@ -571,9 +586,11 @@ def enbid(points: ArrayLike,
             compute mass-weighted densities (i.e., mass density). If None (default),
             an ASCII file is written and unit masses are assumed (number density).
 
-        name : string, optional
-            Name of folder where to save the input/output files for the EnBiD
-            estimator. Default to None.
+        name : string
+            Folder where to save the input/output files for the EnBiD
+            estimator. It is needed: without it (None, which is the default
+            of the signature) ``NotImplementedError`` is raised, as a
+            temporary folder is not implemented yet.
         
         caching : bool, optional
             Only to be used with a given folder under argument name. If True,
