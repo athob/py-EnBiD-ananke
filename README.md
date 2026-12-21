@@ -40,6 +40,63 @@ Python 3.8 to 3.15, on a Unix system: Windows is not supported. Whenever pip has
 
 Visit the [jupyter](https://github.com/athob/py-EnBiD-ananke/tree/main/jupyter) directory for example uses, and the [documentation](https://py-enbid-ananke.readthedocs.io) for the API reference.
 
+## What's under the hood
+
+`py-EnBiD-ananke` wraps EnBiD ([Sharma & Steinmetz 2011](http://ascl.net/1109.012)), whose algorithm is described in [Sharma & Steinmetz (2006)](https://doi.org/10.1111/j.1365-2966.2006.11043.x) and builds on the FiEstAS algorithm of [Ascasibar & Binney (2005)](https://doi.org/10.1111/j.1365-2966.2004.08480.x). This section says how the density that `enbid` returns is determined, with the values that this package gives to the options of EnBiD. The options that it lets you change are listed at the end.
+
+### The density
+
+For each particle, `enbid` returns an estimate of the density of the whole set of particles at the position of that particle. With 3D positions only, it is a density in space: the number of particles per unit of volume, or, if each particle has a mass, the mass per unit of volume. With 3D velocities as well, each particle is a point of a 6D space, its position and its velocity together, and the density is a density in phase space, per unit of volume of the positions and of volume of the velocities. The units are those of the coordinates as given.
+
+The estimate is made in two steps: a tree cuts the space in a box for each particle, which gives a first, noisy estimate, and a smoothing then averages it over the neighbours of the particle. With the default options, neither needs a scale that relates a position to a velocity, or one axis to another, since both take their scales from the particles: changing the unit of an axis changes the density by the factor of the volume, and by nothing else.
+
+### The tree
+
+The tree cuts the space until each particle is alone in a box.
+
+- **The first box** is the smallest box that holds all the particles, made larger on each side by half of the mean spacing of the particles along that axis (the extent of the particles divided by $N - 1$, with $N$ the number of particles), or by the whole spacing if `part_boundary` is 0.
+- **A cut** divides a box that holds more than one particle in two, by a plane perpendicular to one axis, at the median of the particles of the box along that axis: halfway between the two middle ones, so that each half holds half of the particles (the half above has one more when their number is odd). The two boxes are cut in turn, and so on until each box holds one particle: these $N$ boxes are the leaves of the tree.
+- **The axis of a cut** is the one along which the particles of the box are the most structured, which is the one of lowest Shannon entropy. Along each axis, the particles of the box are counted, weighted by their masses, in as many equal bins as the box holds particles, and the entropy is $S = -\sum_i p_i \log p_i$, with $p_i$ the fraction of the mass that falls in the bin $i$. An axis along which the particles are spread evenly has the highest entropy, and one along which they are clustered the lowest. The cuts are made where the density varies, and an axis along which it does not is cut less.
+- **The faces of a box** are corrected when the box holds at least 7 particles (`part_boundary`): a face that is far from the particles of the box, compared with their spacing, is pulled in. A box at the edge of the distribution would otherwise extend over empty space, and the density at its particles would be underestimated. With $s$ the mean spacing of the particles of the box along an axis (their extent divided by their number minus one), $d$ the number of dimensions and $N$ the number of particles of the whole set, a pair of faces that are both farther than $2 N^{1/d} s$ from the outermost particles are both brought to $2 s$ from them, and a single face farther than $10 N^{1/d} s$ is brought to $2 s$. It is only made along an axis where the particles of the box fill more than a fraction $1/N$ of its extent.
+
+Each particle then has a box, of volume $V$, the product of its sides, and a first estimate of its density, $m / V$ with $m$ its mass (1 if there are no masses). It scatters around the density that the particles sample by a factor of about 3 (0.5 dex), however many particles there are: with more of them the boxes are smaller, and the scatter the same.
+
+### The smoothing
+
+By default, the first estimate is smoothed with a kernel whose shape follows the boxes around the particle: it is the adaptive-metric spherical kernel (`type_of_smoothing` 3), with the Epanechnikov profile (`type_of_kernel` 3).
+
+- **The metric.** Along each axis $k$, the scale around a particle is the mean side $s_k$ of the boxes that are near it: those that overlap a small box centered on the particle, which is grown until the parts of the boxes that it holds add up to the volume of one box. A distance is measured in units of these sides, so that the boxes around the particle are cubes. The kernel is then round in these units, and elongated along the axes where the boxes are, which makes the smoothing follow the local shape of the distribution without a scale chosen by hand.
+- **The neighbours.** They are the `ngb` particles nearest to the particle in this metric, itself included (64 by default; a set has to hold at least that many particles). With $h$ the distance of the farthest, which sets the size of the kernel, and $r_i$ that of the neighbour $i$,
+
+  $$
+  \rho = \frac{1}{h^{d} \prod_{k=1}^{d} s_k} \sum_i m_i\, W\!\left(\frac{r_i}{h}\right), \qquad
+  W(u) = f_d \, (1 - u^2) \quad (u < 1),
+  $$
+
+  where $W$ is the Epanechnikov profile, with $f_d$ such that it integrates to 1 over the ball of radius 1 in $d$ dimensions: $f_3 = 15 / 8\pi = 0.597$ and $f_6 = 24 / \pi^3 = 0.774$. The farthest neighbour has no weight, since $W(1) = 0$.
+- **The bias correction** (`kernel_bias_correction`, on). At the position of its own particle, the kernel gives that particle the highest weight, which makes the estimate too high on average when the particles are scattered at random, by a factor $1 + d / (2\,\mathtt{ngb})$: 2.3% in 3D and 4.7% in 6D with 64 neighbours. The particle is therefore counted as if it were at a distance $h\,d / (d + 1)$, the mean distance of the points of a ball of radius $h$.
+- **The volume correction** (`vol_corr`, on). Near the edge of the distribution, the metric can be too wide for the neighbours: if along an axis the nearest neighbours fill much less than the region that the metric searches, on each side (the gap is more than $25\,$ times their extent divided by `ngb`), the scale along each axis is taken from half the extent of the neighbours instead, and the search is made once more.
+
+How much an estimate scatters depends on the number of neighbours, not on that of the particles: for particles that sample a uniform density, the scatter around it is about $\sqrt{2(d + 2) / ((d + 4)\,\mathtt{ngb})}$ of the density, which is 0.15 in 3D and 0.16 in 6D with 64 neighbours, and it falls as $1 / \sqrt{\mathtt{ngb}}$. A run with 20,000 particles in 3D scattered by 0.16. The estimates are the least reliable at the edge of the distribution, where fewer particles surround each one, and in 6D, where the fraction of the particles that are near an edge is large.
+
+### The options
+
+The values below are those of this package, and `run_enbid` documents each option.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `ngb` | 64 | The number of neighbours of the smoothing. |
+| `type_of_smoothing` | 3 | 0: none (the estimate of the tree), 1: FiEstAS smoothing (the density of a box around the particle that holds `ngb` particle masses, a few of them), 2: a spherical kernel in the coordinates as given, 3: the adaptive-metric spherical kernel described above, 4 and 5: the same two, the first in the coordinates as given and the second with the adaptive metric, with a kernel that is a product of the profile along each axis. |
+| `type_of_kernel` | 3 | The profile of the kernel: 0 B-spline, 1 top hat, 2 bi-weight, 3 Epanechnikov, 4 cloud in cell, 5 triangular-shaped cloud. |
+| `kernel_bias_correction` | 1 | The bias correction above. |
+| `vol_corr` | 1 | The volume correction above. |
+| `node_splitting_criterion` | 1 | 1: the axis of lowest entropy, 0: the axes in turn. |
+| `median_splitting_on` | 1 | 1: cuts at the median, 0: cuts around the mean of the particles, which is faster to build. |
+| `part_boundary` | 7 | The number of particles from which the faces of a box are corrected (1: the leaves only, 0: none). |
+| `cubic_cells` | 0 | 1: each cut is made along the axis where the particles are the most spread, within the positions or within the velocities (the one of lowest entropy), and the kernel has the same size along the three position axes, and along the three velocity axes. |
+| `spatial_scale` | 1 | With velocities, the factor by which the positions are divided before the tree: it has no effect with the default smoothing, and it does with a smoothing that has no adaptive metric (2 and 4). |
+| `anisotropy_kernel` | 0 | 1: the kernel is an ellipsoid, rotated along the covariance of the `ngb_a` nearest particles (`anisotropy` sets the smallest ratio of its axes). Only with the smoothing 2 and 3. |
+
 ## Citing
 
 If you use py-EnBiD-ananke in your work, please cite, in this order:

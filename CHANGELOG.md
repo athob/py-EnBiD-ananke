@@ -13,6 +13,13 @@ from the release notes and the history. The package did not start with 0.2.0: it
 
 ## [Unreleased]
 
+### Added
+
+- A section of the README, "What's under the hood", on how the density that `enbid` returns is determined: the tree that cuts the
+  space in a box for each particle, the smoothing over the neighbours with its two corrections, how much an estimate scatters, and the
+  options with the defaults of the package. Tests check its values and its numbers against the package, and what it says of the
+  estimates and of the algorithm against the real EnBiD and its source.
+
 ### Fixed
 
 - The documentation of `run_enbid` and `enbid` now says what the options do. `median_splitting_on` splits at the median when it is 1,
