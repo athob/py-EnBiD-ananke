@@ -27,6 +27,8 @@ the figures of py-ananke (docs/figure_style.py, copied from the other repositori
 
 Needs numpy.
 """
+import ctypes
+import ctypes.util
 import importlib.util
 import math
 import pathlib
@@ -120,9 +122,25 @@ def correct_faces(node, positions, total, part_boundary):
                     node.low[j] = lowest[j] - 2.0 * spacing
 
 
+def load_log10f():
+    """The logarithm in base 10 of a single precision number, as the C library of the machine computes it, which is what EnBiD calls. The one
+    of numpy does not do: on a processor with AVX512 numpy takes the logarithm of single precision numbers from another library, which
+    rounds some of them the other way, and an entropy that differs by that much can change the axis of a cut."""
+    name = ctypes.util.find_library("m")
+    if name is None:
+        raise RuntimeError("The C library of the mathematics (libm) is not found: the port of the tree needs the logarithm that EnBiD calls")
+    function = ctypes.CDLL(name).log10f
+    function.restype, function.argtypes = ctypes.c_float, [ctypes.c_float]
+    return lambda x: np.float32(function(float(x)))
+
+
+LOG10F = load_log10f()
+
+
 def entropies_of(node, positions, masses):
     """The Shannon entropy of the masses of the particles of a node along each axis, in as many equal bins as there are particles, with
-    the arithmetic of EnBiD (the masses and their fractions in single precision, and the logarithm of a single precision number)."""
+    the arithmetic of EnBiD (the masses and their fractions in single precision, and the logarithm of a single precision number, that of the C
+    library: ``LOG10F``)."""
     count = len(node.indices)
     points, mass = positions[node.indices], masses[node.indices]
     total = float(mass.sum())
@@ -139,7 +157,7 @@ def entropies_of(node, positions, masses):
         for k in range(count):
             if weights[k] > 0:
                 fraction = np.float32(float(weights[k]) / total)
-                entropy -= float(fraction * np.log10(fraction))
+                entropy -= float(fraction * LOG10F(fraction))
         entropies.append(entropy)
     return np.array(entropies)
 

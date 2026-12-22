@@ -43,6 +43,12 @@ from the release notes and the history. The package did not start with 0.2.0: it
 
 ### Fixed
 
+- The port of the tree of EnBiD, which draws the figure of the tree and is tested against the real EnBiD, takes the logarithm of the entropy
+  from the C library, as EnBiD does, and not from numpy. On a processor with AVX512 numpy takes the logarithm of a single precision number
+  from another library, which rounds some of them the other way, and the entropies then differ enough to change the axis of a cut: the
+  test of the 6 dimensions with the cuts of the lowest entropy failed in 7 of the 8 jobs of the CI run of 22 December (a third of the
+  logarithms one ulp higher reproduces it). A test changes the logarithm of numpy that way and checks that the tree does not change.
+  The figures are as they were.
 - The figure of the smoothing in the README is drawn the same on any version of numpy and any processor. The neighbours of a particle
   came in the order that `np.argpartition` gives, which depends on both, so that the elements of the figure were in another order and
   the test that compares the figure with its script failed in some of the runs of CI (the 3.8, 3.9, 3.12, 3.13 and 3.14 of the run

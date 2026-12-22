@@ -89,6 +89,33 @@ def test_the_port_gives_the_estimate_of_the_tree_that_enbid_gives_without_smooth
     assert len(leaves) == len(points)
 
 
+@pytest.mark.parametrize("dimensions", [3, 6])
+def test_the_tree_of_the_port_does_not_depend_on_the_logarithm_of_numpy_which_another_library_rounds_otherwise_on_some_processors(monkeypatch, dimensions):
+    points = particles_for_tests(dimensions)
+    wanted = GENERATOR.build_tree(points)[2]
+    real = np.log10
+
+    def other_rounding(x, *args, **kwargs):
+        """The logarithm of a single precision number, one ulp higher for about a third of the numbers: what another library may give."""
+        result = real(x, *args, **kwargs)
+        if isinstance(result, np.float32) and int(np.float32(x).view(np.int32)) * 2654435761 % 97 < 30:
+            return np.nextafter(result, np.float32(np.inf))
+        return result
+
+    monkeypatch.setattr(np, "log10", other_rounding)
+    fractions = [np.float32(k / 997) for k in range(1, 997)]
+    assert 200 < sum(other_rounding(f) != real(f) for f in fractions) < 500          # (the logarithms that it changes are a third of them, not none or all)
+    np.testing.assert_array_equal(GENERATOR.build_tree(points)[2], wanted)
+
+
+def test_the_port_says_when_it_does_not_find_the_c_library_that_gives_it_the_logarithm_and_gives_what_the_library_gives_otherwise(monkeypatch):
+    log10f = GENERATOR.LOG10F
+    assert isinstance(log10f(np.float32(0.25)), np.float32) and log10f(np.float32(0.1)) == pytest.approx(-1.0, abs=1e-6) and log10f(np.float32(1.0)) == 0.0
+    monkeypatch.setattr(GENERATOR.ctypes.util, "find_library", lambda name: None)
+    with pytest.raises(RuntimeError, match="libm"):
+        GENERATOR.load_log10f()
+
+
 @needs_enbid
 @in_tmp_wd
 def test_the_correction_of_the_faces_changes_the_densities_of_those_particles_and_the_port_does_it_too():
