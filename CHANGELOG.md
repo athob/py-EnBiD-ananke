@@ -31,6 +31,16 @@ from the release notes and the history. The package did not start with 0.2.0: it
   dimensions, with and without masses and with and without the two corrections, and that the figure shows what the smoothing makes of
   the particle and of the others.
 
+### Changed
+
+- The README points to its images and to its own files (`LICENSE`, `CONTRIBUTING.md`, the `jupyter` folder and the like) by relative
+  paths, and not by `raw.githubusercontent.com` and `blob/main` addresses: GitHub follows them inside of the repository, so that a
+  branch, a tag or a pull request shows its own figures and files, where the addresses showed those of `main`. PyPI and Read the
+  Docs show the README without the repository, so `setup.py` (the long description) and `docs/source/conf.py` (the home page,
+  where the include of the README is replaced by the README) make the links absolute, on `main`, as they were: `src/_readme_links.py`
+  does it, and is the same in the three repositories of the suite. The long description is what it was. Tests check the translation, the
+  links of the README, the long description and the hook of the documentation, which was not run with Sphinx.
+
 ### Fixed
 
 - The documentation of `run_enbid` and `enbid` now says what the options do. `median_splitting_on` splits at the median when it is 1,

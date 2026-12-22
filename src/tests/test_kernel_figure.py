@@ -458,7 +458,7 @@ def test_the_box_that_is_tried_first_has_a_color_of_its_own_in_the_light_and_dar
 
 
 def test_the_figure_is_in_the_readme_in_the_subsection_of_the_smoothing_after_its_points_with_a_caption():
-    link = f"https://raw.githubusercontent.com/athob/py-EnBiD-ananke/main/docs/source/_static/{NAME})"
+    link = f"](docs/source/_static/{NAME})"          # (a relative path: GitHub shows the figure of the branch that is read, and setup.py and the documentation make the raw address)
     assert README.count(link) == 1
     smoothing, options = README.index("### The smoothing"), README.index("### The options")
     assert smoothing < README.index("**The volume correction**") < README.index(link) < README.index("How much an estimate scatters") < options

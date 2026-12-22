@@ -219,7 +219,7 @@ def test_the_legend_names_the_two_kinds_of_cuts_and_the_particles():
 
 
 def test_the_figure_is_in_the_readme_in_the_subsection_of_the_tree_after_its_four_points_with_a_caption():
-    link = f"https://raw.githubusercontent.com/athob/py-EnBiD-ananke/main/docs/source/_static/{NAME})"
+    link = f"](docs/source/_static/{NAME})"          # (a relative path: GitHub shows the figure of the branch that is read, and setup.py and the documentation make the raw address)
     assert README.count(link) == 1
     start, end = README.index("### The tree"), README.index("### The smoothing")
     assert README.index("**The faces of a box**") < README.index(link) < README.index("Each particle then has a box") < end and start < README.index(link)
