@@ -30,6 +30,15 @@ from the release notes and the history. The package did not start with 0.2.0: it
   port of the default smoothing of EnBiD, and tests check that the densities of the port are those of the real EnBiD, in 3 and in 6
   dimensions, with and without masses and with and without the two corrections, and that the figure shows what the smoothing makes of
   the particle and of the others.
+- The package puts the addresses of the figures that its docstrings show on the commit of its sources, as it is imported: in the
+  `:target:` of a figure, `https://raw.githubusercontent.com/athob/py-EnBiD-ananke/main/...` becomes the same address on the commit that
+  versioneer gives (the one of the release for an installed package), so that `help` and the documentation show the figure that the
+  version has, and not the one that `main` has later. It is on `main` where the commit is not known or would not show the sources (a tree
+  with changes that are not committed). No docstring has such a figure yet, so nothing changes today; the text is changed in the
+  memory of the process and not in the files, and only the docstrings of the functions, the classes, their methods and their properties,
+  and of the modules, that are in the package. The rule of the commit and the pinning are in `_builtin_utils.py` of the package, which
+  the translator of the README (`src/_readme_links.py`) loads by its path for the same rule, so that the two agree. Tests check them
+  on fake modules and on the import of the package.
 
 ### Changed
 

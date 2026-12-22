@@ -35,6 +35,7 @@ import numpy as np
 import pandas as pd
 from sklearn import neighbors as nghb
 
+from . import _builtin_utils, _version
 from .__metadata__ import *
 from ._constants import *
 from ._templates import *
@@ -613,6 +614,10 @@ def enbid(points: ArrayLike,
     name = kwargs.pop('name', None)
     caching = False if name is None else kwargs.pop('caching', False)
     return return_enbid(run_enbid(points, velocities=velocities, mass=mass, name=name, caching=caching, **kwargs))
+
+
+# the addresses of the figures that the docstrings show are on the commit of these sources (none yet, but for a docstring that comes to have one)
+_builtin_utils.pin_package_docstrings(__name__, __url__, _version.get_versions())
 
 
 if __name__ == '__main__':
