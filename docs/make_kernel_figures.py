@@ -110,9 +110,11 @@ def metric_scales(low, high, point, own):
 
 
 def nearest(positions, point, metric, count):
-    """The ``count`` particles nearest to a point, with their squared distances in the metric (the point itself, at 0, is one of them)."""
+    """The ``count`` particles nearest to a point, with their squared distances in the metric (the point itself, at 0, is one of them), from
+    the nearest to the farthest. The order is that of a stable sort: the order in which ``np.argpartition`` gives them depends on the version
+    of numpy and on the processor, and the figure that is drawn from them (the order of its elements) would too."""
     distances = (((positions - point) * metric) ** 2).sum(axis=1)
-    chosen = np.argpartition(distances, count - 1)[:count]
+    chosen = np.argsort(distances, kind="stable")[:count]
     return chosen, distances[chosen]
 
 

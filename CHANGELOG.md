@@ -43,6 +43,10 @@ from the release notes and the history. The package did not start with 0.2.0: it
 
 ### Fixed
 
+- The figure of the smoothing in the README is drawn the same on any version of numpy and any processor. The neighbours of a particle
+  came in the order that `np.argpartition` gives, which depends on both, so that the elements of the figure were in another order and
+  the test that compares the figure with its script failed in some of the runs of CI (the 3.8, 3.9, 3.12, 3.13 and 3.14 of the run
+  of 22 December). They are now sorted by distance, and a test shuffles what numpy returns. The figure is as it was.
 - The documentation of `run_enbid` and `enbid` now says what the options do. `median_splitting_on` splits at the median when it is 1,
   which is its default, and at the mean when it is 0, where it said the opposite and that it needed EnBiD compiled with
   `-DMEDIAN`. `spatial_scale` and `cubic_cells` work, and are described, where they were said to be not implemented yet: the first

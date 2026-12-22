@@ -222,6 +222,23 @@ def test_the_figure_of_the_repository_is_what_the_script_draws():
     assert max(differences) < 0.11, again
 
 
+def test_the_figure_does_not_depend_on_the_order_in_which_numpy_partitions_which_depends_on_its_version_and_on_the_processor(monkeypatch):
+    real = np.argpartition
+
+    def shuffled(a, kth, *args, **kwargs):
+        """Another valid partition: the same two sets, each in another order."""
+        out = real(a, kth, *args, **kwargs).copy()
+        rng = np.random.default_rng(5)
+        rng.shuffle(out[:kth + 1])
+        rng.shuffle(out[kth + 1:])
+        return out
+
+    monkeypatch.setattr(np, "argpartition", shuffled)
+    assert GENERATOR.figures()[NAME] == FIGURE
+    positions, _, low, high, estimates = followed()
+    assert all(np.all(np.diff(estimate.distances) >= 0) for estimate in estimates.values())          # (the neighbours are from the nearest to the farthest)
+
+
 def test_the_figure_is_well_formed_680_wide_and_not_too_tall_and_has_its_dark_mode():
     root = xml.etree.ElementTree.fromstring(committed())
     assert root.tag.endswith("svg") and root.get("role") == "img" and root.get("aria-labelledby") == "title desc"
