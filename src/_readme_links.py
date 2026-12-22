@@ -19,7 +19,9 @@ the long description of the page of PyPI (``setup.py``) and the home page of the
 
 On GitHub the README is read inside of its repository, so that a relative link (``docs/source/_static/figure.svg``, ``LICENSE``)
 leads to the file of the branch, the tag or the pull request that is shown. PyPI and Read the Docs do not have the repository: there the
-links have to be absolute, and they are those of the default branch. This module is the same in the three repositories of the suite
+links have to be absolute, and they are those of the commit that the page is built from (the default branch where the build does not know
+its commit: a tree with changes that are not committed, a copy of the files without the history of git), so that the page of a release
+keeps the figures and the files that the release has, whatever is done to the default branch later. This module is the same in the three repositories of the suite
 (py-ananke, py-EnBiD-ananke and py-Galaxia-ananke), and it is made for the links that the README has: inline links and images of
 Markdown, not the reference definitions or the HTML tags (a test of each repository says if its README comes to have them).
 """
@@ -27,15 +29,18 @@ import configparser
 import pathlib
 import re
 import urllib.parse
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
 
-__all__ = ['RAW_HOST', 'BRANCH', 'submodule_addresses', 'translate_links', 'translated_readme']
+from . import _version
+
+__all__ = ['RAW_HOST', 'BRANCH', 'submodule_addresses', 'current_ref', 'translate_links', 'translated_readme']
 
 RAW_HOST = "https://raw.githubusercontent.com"
 BRANCH = "main"
 
 _SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:")
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+_REVISION = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 _CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 
 
@@ -67,7 +72,32 @@ def submodule_addresses(root: pathlib.Path, url: str) -> Dict[str, str]:
     return addresses
 
 
-def _translate_target(target: str, image: bool, url: str, submodules: Dict[str, str], branch: str) -> str:
+def current_ref(versions: Optional[Dict[str, Any]] = None) -> str:
+    """
+    Where the absolute links of the README are: the commit that the sources are at, or the default branch if it is not known.
+
+    A link to a commit never changes, so that the page that a release has on PyPI, and the page of its documentation, keep the figures and
+    the files that the release has. The commit is not used where it would not lead to what the README shows: a tree with changes that are
+    not committed (``dirty``), and sources without the history of git where versioneer has no commit (an archive that git did not fill, a
+    copy of the files). The sdist carries its commit in the ``_version.py`` that versioneer writes there, so that the wheel that is built from
+    it has the same links.
+
+    Parameters
+    ----------
+    versions : dict, optional
+        The versions that versioneer gives (``full-revisionid`` and ``dirty`` are read), those of the sources by default.
+
+    Returns
+    -------
+    str
+        The full hash of the commit, or ``main``.
+    """
+    versions = _version.get_versions() if versions is None else versions
+    revision = versions.get('full-revisionid')
+    return BRANCH if versions.get('dirty') or not isinstance(revision, str) or not _REVISION.fullmatch(revision) else revision
+
+
+def _translate_target(target: str, image: bool, url: str, submodules: Dict[str, str], ref: str) -> str:
     """The absolute form of the target of a link or an image of the README, or the target itself if it is not a relative path."""
     if not target or target.startswith(('#', '/')) or _SCHEME.match(target):
         return target
@@ -78,13 +108,13 @@ def _translate_target(target: str, image: bool, url: str, submodules: Dict[str, 
     owner_and_name = urllib.parse.urlsplit(url).path.strip('/')
     tail = (f"?{parts.query}" if parts.query else "") + (f"#{parts.fragment}" if parts.fragment else "")
     if image:
-        return f"{RAW_HOST}/{owner_and_name}/{branch}/{path}{tail}"
+        return f"{RAW_HOST}/{owner_and_name}/{ref}/{path}{tail}"
     if path.rstrip('/') in submodules:
         return submodules[path.rstrip('/')] + (f"#{parts.fragment}" if parts.fragment else "")
-    return f"{url.rstrip('/')}/{'tree' if path.endswith('/') else 'blob'}/{branch}/{path.rstrip('/')}{tail}"
+    return f"{url.rstrip('/')}/{'tree' if path.endswith('/') else 'blob'}/{ref}/{path.rstrip('/')}{tail}"
 
 
-def _translate_line(line: str, url: str, submodules: Dict[str, str], branch: str) -> str:
+def _translate_line(line: str, url: str, submodules: Dict[str, str], ref: str) -> str:
     masked = _CODE_SPAN.sub(lambda m: 'x' * len(m.group(0)), line)             # (the code spans are not read, and keep their length)
     pieces, last, start = [], 0, 0
     while True:
@@ -111,20 +141,21 @@ def _translate_line(line: str, url: str, submodules: Dict[str, str], branch: str
         else:
             bare, space, title = inner.partition(' ')
             rest = space + title
-        translated = _translate_target(bare, opening > 0 and masked[opening - 1] == '!', url, submodules, branch)
+        translated = _translate_target(bare, opening > 0 and masked[opening - 1] == '!', url, submodules, ref)
         pieces.append(line[last:close + 2] + (f"<{translated}>" if angled else translated) + rest)
         last, start = end - 1, end - 1
     return ''.join(pieces) + line[last:]
 
 
-def translate_links(text: str, url: str, submodules: Optional[Dict[str, str]] = None, branch: str = BRANCH) -> str:
+def translate_links(text: str, url: str, submodules: Optional[Dict[str, str]] = None, ref: str = BRANCH) -> str:
     """
     Make absolute the relative links of a README.
 
-    An image goes to ``raw.githubusercontent.com``, a link to a file to its page on GitHub (``blob``, or ``tree`` if the path ends
-    with a slash, which the address does not keep), and a link to a submodule to the page of the submodule, with the anchor that it has: all on ``branch``, the default
-    branch. Anything else is left as it is: an absolute link, a link to an anchor of the same page, the code (fenced blocks and
-    spans). The text that is translated once is not changed by a second translation.
+    An image goes to ``raw.githubusercontent.com`` and a link to a file to its page on GitHub (``blob``, or ``tree`` if the path ends with a
+    slash, which the address does not keep), both on ``ref``, a branch, a tag or a commit. A link to a submodule goes to the page of the
+    submodule, with the anchor that it has, and not on ``ref``, which is the one of this repository. Anything else is left as it is: an
+    absolute link, a link to an anchor of the same page, the code (fenced blocks and spans). The text that is translated once is not changed
+    by a second translation.
 
     Parameters
     ----------
@@ -134,8 +165,9 @@ def translate_links(text: str, url: str, submodules: Optional[Dict[str, str]] = 
         The address of the repository on GitHub.
     submodules : dict of str to str, optional
         The address of each submodule by its path (:func:`submodule_addresses`), none by default.
-    branch : str, optional
-        The branch that the absolute links are on, ``main`` by default.
+    ref : str, optional
+        The branch, the tag or the commit that the absolute links are on, ``main`` by default (:func:`current_ref` gives the commit that the sources
+        are at).
 
     Returns
     -------
@@ -159,11 +191,15 @@ def translate_links(text: str, url: str, submodules: Optional[Dict[str, str]] = 
             fence = opening.group(1)
             lines.append(line)
         else:
-            lines.append(_translate_line(line, url, submodules, branch))
+            lines.append(_translate_line(line, url, submodules, ref))
     return ''.join(lines)
 
 
-def translated_readme(root: pathlib.Path, url: str, branch: str = BRANCH) -> str:
-    """The README of the sources at ``root`` with its relative links made absolute, as PyPI and the documentation show it."""
+def translated_readme(root: pathlib.Path, url: str, ref: Optional[str] = None) -> str:
+    """
+    The README of the sources at ``root`` with its relative links made absolute, as PyPI and the documentation show it.
+
+    ``ref`` is where the absolute links are, the commit that the sources are at by default (:func:`current_ref`).
+    """
     root = pathlib.Path(root)
-    return translate_links((root / 'README.md').read_text(encoding='utf-8'), url, submodule_addresses(root, url), branch)
+    return translate_links((root / 'README.md').read_text(encoding='utf-8'), url, submodule_addresses(root, url), current_ref() if ref is None else ref)

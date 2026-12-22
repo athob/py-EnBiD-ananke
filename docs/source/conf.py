@@ -111,7 +111,7 @@ def run_apidoc(_):
 
 # The home page of the documentation is the README, which has relative links: GitHub follows them inside of the repository, and the
 # documentation is not inside of it. The include of the README in index.md is replaced, when the page is read, by the README with its
-# relative links made absolute (src/_readme_links.py).
+# relative links made absolute, on the commit that the documentation is built from (src/_readme_links.py).
 HOME_PAGE_INCLUDE = "```{include} ../../README.md\n```"
 
 

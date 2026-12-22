@@ -57,20 +57,26 @@ def relative(target):
 
 BASE = "https://github.com/athob/py-example"
 RAW = "https://raw.githubusercontent.com/athob/py-example/main"
+
+
+def raw(ref):
+    return f"https://raw.githubusercontent.com/athob/py-example/{ref}"
+
+
 SUB = {"py-sibling": "https://github.com/athob/py-sibling"}
 
 
-def test_an_image_goes_to_the_raw_address_of_the_file_on_the_default_branch():
+def test_an_image_goes_to_the_raw_address_of_the_file_on_the_default_branch_or_the_ref_that_is_given():
     assert links.translate_links("![Figure](docs/source/_static/figure.svg)", BASE) == f"![Figure]({RAW}/docs/source/_static/figure.svg)"
     assert links.translate_links("![](./figure.svg?raw=true)", BASE) == f"![]({RAW}/figure.svg?raw=true)"
-    assert links.translate_links("![Figure](figure.svg)", BASE, branch="develop") == "![Figure](https://raw.githubusercontent.com/athob/py-example/develop/figure.svg)"
+    assert links.translate_links("![Figure](figure.svg)", BASE, ref="develop") == "![Figure](https://raw.githubusercontent.com/athob/py-example/develop/figure.svg)"
 
 
 def test_a_link_to_a_file_goes_to_its_page_and_a_link_to_a_folder_to_the_listing_of_the_folder_with_its_anchor_kept():
     assert links.translate_links("[license](LICENSE)", BASE) == f"[license]({BASE}/blob/main/LICENSE)"
     assert links.translate_links("[guide](docs/guide.md#install)", BASE) == f"[guide]({BASE}/blob/main/docs/guide.md#install)"
     assert links.translate_links("[examples](jupyter/)", BASE) == f"[examples]({BASE}/tree/main/jupyter)"
-    assert links.translate_links("[license](LICENSE)", BASE + "/", branch="stable") == f"[license]({BASE}/blob/stable/LICENSE)"
+    assert links.translate_links("[license](LICENSE)", BASE + "/", ref="stable") == f"[license]({BASE}/blob/stable/LICENSE)"
 
 
 def test_a_link_to_a_submodule_goes_to_the_page_of_the_submodule_with_its_anchor_and_not_to_a_page_of_this_repository():
@@ -137,7 +143,43 @@ def test_the_addresses_of_the_submodules_are_those_of_gitmodules_resolved_agains
 def test_the_readme_of_a_folder_is_translated_with_its_gitmodules(tmp_path):
     (tmp_path / "README.md").write_text("![a](a.svg) [s](py-sibling#x) é ⊙\n", encoding="utf-8")
     (tmp_path / ".gitmodules").write_text('[submodule "py-sibling"]\n\tpath = py-sibling\n\turl = ../../athob/py-sibling.git\n', encoding="utf-8")
-    assert links.translated_readme(tmp_path, BASE) == f"![a]({RAW}/a.svg) [s](https://github.com/athob/py-sibling#x) é ⊙\n"
+    assert links.translated_readme(tmp_path, BASE, ref="main") == f"![a]({RAW}/a.svg) [s](https://github.com/athob/py-sibling#x) é ⊙\n"
+    assert links.translated_readme(tmp_path, BASE, ref="v2") == f"![a]({raw('v2')}/a.svg) [s](https://github.com/athob/py-sibling#x) é ⊙\n"
+
+
+COMMIT = "0123456789abcdef0123456789abcdef01234567"
+
+
+@pytest.mark.parametrize("versions, expected", [
+    ({"full-revisionid": COMMIT, "dirty": False, "error": None}, COMMIT),
+    ({"full-revisionid": COMMIT, "dirty": False, "error": "no suitable tags"}, COMMIT),            # (an archive of a commit that no tag names)
+    ({"full-revisionid": COMMIT[:20] * 3 + COMMIT[:4], "dirty": False}, COMMIT[:20] * 3 + COMMIT[:4]),   # (a repository with the hash of 64 characters)
+    ({"full-revisionid": COMMIT, "dirty": True, "error": None}, "main"),                              # (changes that are not committed)
+    ({"full-revisionid": None, "dirty": False, "error": "unable to compute version"}, "main"),        # (sources without the history of git)
+    ({"full-revisionid": "$Format:%H$", "dirty": False}, "main"),                                     # (an archive that git did not fill)
+    ({"full-revisionid": COMMIT[:12], "dirty": False}, "main"),                                       # (not a full hash)
+    ({"full-revisionid": COMMIT.upper(), "dirty": False}, "main"),
+    ({"full-revisionid": COMMIT + "0", "dirty": False}, "main"),                                      # (neither 40 nor 64 characters)
+    ({"full-revisionid": "v1.0.1", "dirty": False}, "main"),
+    ({}, "main"),
+])
+def test_the_links_are_on_the_commit_of_the_sources_and_on_the_default_branch_where_that_commit_would_not_lead_to_what_the_readme_shows(versions, expected):
+    assert links.current_ref(versions) == expected
+
+
+def test_the_commit_of_the_sources_is_what_versioneer_gives_for_them():
+    versions = links._version.get_versions()
+    assert links.current_ref() == links.current_ref(versions) and links.current_ref() in (links.BRANCH, versions["full-revisionid"])
+
+
+def test_the_readme_of_a_folder_is_translated_on_the_commit_of_the_sources_unless_a_ref_is_given(tmp_path, monkeypatch):
+    (tmp_path / "README.md").write_text("![a](a.svg) [b](LICENSE) [c](jupyter/) [d](https://example.org/x.svg)\n", encoding="utf-8")
+    monkeypatch.setattr(links._version, "get_versions", lambda: {"full-revisionid": COMMIT, "dirty": False, "error": None})
+    assert links.translated_readme(tmp_path, BASE) == (f"![a]({raw(COMMIT)}/a.svg) [b]({BASE}/blob/{COMMIT}/LICENSE) "
+                                                       f"[c]({BASE}/tree/{COMMIT}/jupyter) [d](https://example.org/x.svg)\n")
+    assert links.translated_readme(tmp_path, BASE, ref="develop").count(COMMIT) == 0
+    monkeypatch.setattr(links._version, "get_versions", lambda: {"full-revisionid": COMMIT, "dirty": True, "error": None})
+    assert links.translated_readme(tmp_path, BASE) == f"![a]({RAW}/a.svg) [b]({BASE}/blob/main/LICENSE) [c]({BASE}/tree/main/jupyter) [d](https://example.org/x.svg)\n"
 
 
 # -- the README of this repository -------------------------------------------------------------------------------------------------------
@@ -160,12 +202,12 @@ def test_each_relative_link_and_image_of_the_readme_is_a_file_or_folder_of_the_r
     assert len([target for image, target in found if image]) == len(re.findall(r"!\[[^\]]*\]\((?!https?:)", outside_of_code(README)))
 
 
-def test_the_translated_readme_has_no_relative_link_left_and_each_image_is_on_the_raw_address_of_its_file_on_the_default_branch():
+def test_the_translated_readme_has_no_relative_link_left_and_each_image_is_on_the_raw_address_of_its_file_on_the_commit_of_the_sources():
     translated = links.translated_readme(ROOT, URL)
     assert not [target for _, target in targets(translated) if relative(target)]
     images = [target for image, target in targets(README) if image and relative(target)]
     assert [target for image, target in targets(translated) if image and target.startswith(links.RAW_HOST)] == \
-           [f"{links.RAW_HOST}/{REPOSITORY}/main/{target}" for target in images]
+           [f"{links.RAW_HOST}/{REPOSITORY}/{links.current_ref()}/{target}" for target in images]
     assert translated.count("\n") == README.count("\n") and len(translated) >= len(README)
 
 
@@ -174,7 +216,17 @@ def test_the_translated_readme_has_no_relative_link_left_and_each_image_is_on_th
 def test_the_long_description_of_the_package_is_the_translated_readme():
     done = subprocess.run([sys.executable, "-W", "ignore", "setup.py", "--long-description"], cwd=ROOT, capture_output=True, text=True, check=True)
     assert done.stdout.rstrip("\n") == links.translated_readme(ROOT, URL).rstrip("\n")
-    assert "raw.githubusercontent.com" in done.stdout
+    assert f"{links.RAW_HOST}/{REPOSITORY}/{links.current_ref()}/" in done.stdout
+
+
+def test_the_long_description_of_the_package_has_the_links_on_the_commit_that_versioneer_gives_and_on_main_if_the_tree_is_dirty():
+    program = ("import runpy, sys; from src import _version; real = _version.get_versions\n"
+               "_version.get_versions = lambda: {**real(), 'full-revisionid': %r, 'dirty': %r}\n"
+               "sys.argv = ['setup.py', '--long-description']; runpy.run_path('setup.py', run_name='__main__')")
+    for dirty, expected in [(False, COMMIT), (True, "main")]:
+        done = subprocess.run([sys.executable, "-W", "ignore", "-c", program % (COMMIT, dirty)], cwd=ROOT, capture_output=True, text=True, check=True)
+        assert done.stdout.rstrip("\n") == links.translate_links(README, URL, SUBMODULES, expected).rstrip("\n")
+        assert (COMMIT in done.stdout) == (not dirty) and f"{links.RAW_HOST}/{REPOSITORY}/{expected}/" in done.stdout
 
 
 def load_conf():
@@ -192,7 +244,8 @@ class FakeApp:
         self.connected.append((event, function.__name__))
 
 
-def test_the_documentation_replaces_the_include_of_the_readme_in_the_home_page_when_the_page_is_read():
+def test_the_documentation_replaces_the_include_of_the_readme_in_the_home_page_when_the_page_is_read(monkeypatch):
+    monkeypatch.setattr(links._version, "get_versions", lambda: {"full-revisionid": COMMIT, "dirty": False, "error": None})      # (a commit, not the state of the tree)
     conf = load_conf()
     app = FakeApp()
     conf.setup(app)
@@ -203,6 +256,7 @@ def test_the_documentation_replaces_the_include_of_the_readme_in_the_home_page_w
     conf.put_readme_in_home_page(app, "index", source)
     translated = links.translated_readme(ROOT, URL)
     assert "```{include}" not in source[0] and translated in source[0] and source[0].count(translated) == 1
+    assert f"{links.RAW_HOST}/{REPOSITORY}/{COMMIT}/" in source[0] and translated == links.translate_links(README, URL, SUBMODULES, COMMIT)
     assert source[0].startswith(index.split(conf.HOME_PAGE_INCLUDE)[0]) and source[0].endswith(index.split(conf.HOME_PAGE_INCLUDE)[1])
     other = ["the include ```{include} ../../README.md\n``` of another page"]
     conf.put_readme_in_home_page(app, "reference", other)
