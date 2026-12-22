@@ -182,6 +182,70 @@ def test_the_readme_of_a_folder_is_translated_on_the_commit_of_the_sources_unles
     assert links.translated_readme(tmp_path, BASE) == f"![a]({RAW}/a.svg) [b]({BASE}/blob/main/LICENSE) [c]({BASE}/tree/main/jupyter) [d](https://example.org/x.svg)\n"
 
 
+# -- the class of the images ---------------------------------------------------------------------------------------------------------------
+
+def test_an_image_gets_the_class_that_is_asked_for_in_a_block_of_attributes_after_it_and_a_link_does_not():
+    assert links.translate_links("![Figure](figure.svg)", BASE, image_class="dark-light") == f"![Figure]({RAW}/figure.svg){{.dark-light}}"
+    assert links.translate_links("[license](LICENSE) ![a](x.svg) text", BASE, image_class="wide") == f"[license]({BASE}/blob/main/LICENSE) ![a]({RAW}/x.svg){{.wide}} text"
+    assert links.translate_links('![a](x.svg "the title")', BASE, image_class="dark-light") == f'![a]({RAW}/x.svg "the title"){{.dark-light}}'
+    assert links.translate_links("![a](https://example.org/x.svg)", BASE, image_class="dark-light") == "![a](https://example.org/x.svg){.dark-light}"   # (an image that is absolute already)
+    assert links.translate_links("![Figure](figure.svg)", BASE) == f"![Figure]({RAW}/figure.svg)"                                                    # (no class asked: none)
+    assert links.translate_links("![Figure](figure.svg)", BASE, image_class=None) == f"![Figure]({RAW}/figure.svg)"
+
+
+def test_the_image_in_a_link_gets_the_class_inside_of_the_link_and_each_image_of_a_line_gets_it():
+    assert links.translate_links("[![a](x.svg)](LICENSE)", BASE, image_class="dark-light") == f"[![a]({RAW}/x.svg){{.dark-light}}]({BASE}/blob/main/LICENSE)"
+    assert links.translate_links("![a](x.svg) and ![b](y.svg){.big}", BASE, image_class="dark-light") == f"![a]({RAW}/x.svg){{.dark-light}} and ![b]({RAW}/y.svg){{.big .dark-light}}"
+    assert links.translate_links("[![a](x.svg)](https://e.org/a) [![b](y.svg)](https://e.org/b)\n", BASE, image_class="c") == \
+        f"[![a]({RAW}/x.svg){{.c}}](https://e.org/a) [![b]({RAW}/y.svg){{.c}}](https://e.org/b)\n"
+
+
+@pytest.mark.parametrize("attributes, expected", [
+    ("{.dark-light}", "{.dark-light}"),                                   # (the class is there: left as it is)
+    ("{.wide .dark-light #figure}", "{.wide .dark-light #figure}"),
+    ("{class=dark-light}", "{class=dark-light}"),
+    ('{class="wide dark-light"}', '{class="wide dark-light"}'),
+    ("{.wide}", "{.wide .dark-light}"),                                   # (not there: added to the block)
+    ("{#figure width=50%}", "{#figure width=50% .dark-light}"),
+    ("{ .wide }", "{ .wide .dark-light}"),
+    ("{}", "{.dark-light}"),
+    ("{ }", "{.dark-light}"),
+    ("{class=dark-lighter}", "{class=dark-lighter .dark-light}"),
+    ('{class="wide dark-lighter"}', '{class="wide dark-lighter" .dark-light}'),
+    ("{.dark-lighter}", "{.dark-lighter .dark-light}"),                   # (another class that starts with the name)
+    ("{.not-dark-light}", "{.not-dark-light .dark-light}"),
+    ("{#dark-light}", "{#dark-light .dark-light}"),                       # (an identifier is not a class)
+    ('{alt="dark-light"}', '{alt="dark-light" .dark-light}'),
+    ('{title="a } b"}', '{title="a } b" .dark-light}'),                   # (a } in quotes does not end the block)
+])
+def test_the_block_of_attributes_after_an_image_is_kept_and_gets_the_class_only_if_it_does_not_have_it(attributes, expected):
+    assert links.translate_links(f"![a](x.svg){attributes} then", BASE, image_class="dark-light") == f"![a]({RAW}/x.svg){expected} then"
+
+
+def test_a_block_that_is_not_right_after_the_image_is_not_the_block_of_the_image():
+    assert links.translate_links("![a](x.svg) {.wide}", BASE, image_class="dark-light") == f"![a]({RAW}/x.svg){{.dark-light}} {{.wide}}"
+    assert links.translate_links("![a](x.svg){.wide", BASE, image_class="dark-light") == f"![a]({RAW}/x.svg){{.dark-light}}{{.wide"          # (a block that is not closed is not one)
+
+
+def test_translating_the_text_that_has_the_class_changes_nothing_and_the_code_is_not_given_one():
+    once = links.translate_links("![a](x.svg) [![b](y.svg)](LICENSE) ![c](z.svg){.wide}\n", BASE, image_class="dark-light")
+    assert links.translate_links(once, BASE, image_class="dark-light") == once
+    code = "`![a](x.svg)` and\n```\n![b](y.svg)\n```\n"
+    assert links.translate_links(code, BASE, image_class="dark-light") == code
+
+
+@pytest.mark.parametrize("name", ["", "a b", "{.a}", ".a", "a}", "1a", "a\"b"])
+def test_a_class_that_is_not_the_name_of_a_class_is_refused(name):
+    with pytest.raises(ValueError, match="not the name of a class"):
+        links.translate_links("![a](x.svg)", BASE, image_class=name)
+
+
+def test_the_readme_of_a_folder_is_translated_with_the_class_if_it_is_asked_for(tmp_path):
+    (tmp_path / "README.md").write_text("![a](a.svg) [s](LICENSE)\n", encoding="utf-8")
+    assert links.translated_readme(tmp_path, BASE, ref="main", image_class="dark-light") == f"![a]({RAW}/a.svg){{.dark-light}} [s]({BASE}/blob/main/LICENSE)\n"
+    assert links.translated_readme(tmp_path, BASE, ref="main") == f"![a]({RAW}/a.svg) [s]({BASE}/blob/main/LICENSE)\n"
+
+
 # -- the README of this repository -------------------------------------------------------------------------------------------------------
 
 def test_the_readme_has_only_the_links_that_the_translator_reads_and_none_to_its_own_default_branch_by_an_absolute_address():
@@ -211,12 +275,20 @@ def test_the_translated_readme_has_no_relative_link_left_and_each_image_is_on_th
     assert translated.count("\n") == README.count("\n") and len(translated) >= len(README)
 
 
+def test_each_image_of_the_translated_readme_has_the_class_and_the_readme_does_not_have_it():
+    images = len(re.findall(r"!\[", outside_of_code(README)))
+    translated = links.translated_readme(ROOT, URL, image_class="dark-light")
+    assert images >= 2 and translated.count("{.dark-light}") == images and "{.dark-light}" not in README
+    assert translated.replace("{.dark-light}", "") == links.translated_readme(ROOT, URL)                   # (the class is all that it adds)
+
+
 # -- where the README is shown without the repository ------------------------------------------------------------------------------------
 
 def test_the_long_description_of_the_package_is_the_translated_readme():
     done = subprocess.run([sys.executable, "-W", "ignore", "setup.py", "--long-description"], cwd=ROOT, capture_output=True, text=True, check=True)
     assert done.stdout.rstrip("\n") == links.translated_readme(ROOT, URL).rstrip("\n")
     assert f"{links.RAW_HOST}/{REPOSITORY}/{links.current_ref()}/" in done.stdout
+    assert "{.dark-light}" not in done.stdout and "dark-light" not in done.stdout                         # (PyPI would show the block as text)
 
 
 def test_the_long_description_of_the_package_has_the_links_on_the_commit_that_versioneer_gives_and_on_main_if_the_tree_is_dirty():
@@ -254,9 +326,10 @@ def test_the_documentation_replaces_the_include_of_the_readme_in_the_home_page_w
     assert index.count(conf.HOME_PAGE_INCLUDE) == 1
     source = [index]
     conf.put_readme_in_home_page(app, "index", source)
-    translated = links.translated_readme(ROOT, URL)
+    translated = links.translated_readme(ROOT, URL, image_class="dark-light")
     assert "```{include}" not in source[0] and translated in source[0] and source[0].count(translated) == 1
-    assert f"{links.RAW_HOST}/{REPOSITORY}/{COMMIT}/" in source[0] and translated == links.translate_links(README, URL, SUBMODULES, COMMIT)
+    assert f"{links.RAW_HOST}/{REPOSITORY}/{COMMIT}/" in source[0] and translated == links.translate_links(README, URL, SUBMODULES, COMMIT, "dark-light")
+    assert source[0].count("{.dark-light}") == len(re.findall(r"!\[", outside_of_code(README))) and conf.IMAGE_CLASS == "dark-light"          # (each image has the class)
     assert source[0].startswith(index.split(conf.HOME_PAGE_INCLUDE)[0]) and source[0].endswith(index.split(conf.HOME_PAGE_INCLUDE)[1])
     other = ["the include ```{include} ../../README.md\n``` of another page"]
     conf.put_readme_in_home_page(app, "reference", other)

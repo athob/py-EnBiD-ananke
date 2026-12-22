@@ -40,6 +40,8 @@ BRANCH = "main"
 
 _SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:")
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+_ATTRIBUTES = re.compile(r"""\{(?:[^{}"'\n]|"[^"\n]*"|'[^'\n]*')*\}""")
+_CLASS = re.compile(r"[A-Za-z_][\w-]*")
 _REVISION = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 _CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 
@@ -114,7 +116,16 @@ def _translate_target(target: str, image: bool, url: str, submodules: Dict[str, 
     return f"{url.rstrip('/')}/{'tree' if path.endswith('/') else 'blob'}/{ref}/{path.rstrip('/')}{tail}"
 
 
-def _translate_line(line: str, url: str, submodules: Dict[str, str], ref: str) -> str:
+def _with_class(attributes: str, image_class: str) -> str:
+    """The block of attributes (``{.wide #figure}``, or nothing) of an image, with the class in it: the block that has it is left as it is."""
+    body = attributes[1:-1]
+    for token in re.findall(r"""(?:[^\s"']|"[^"]*"|'[^']*')+""", body):
+        if token == f".{image_class}" or (token.startswith("class=") and image_class in token[len("class="):].strip("\"'").split()):
+            return attributes
+    return "{" + (body.rstrip() + " " if body.strip() else "") + f".{image_class}" + "}"
+
+
+def _translate_line(line: str, url: str, submodules: Dict[str, str], ref: str, image_class: Optional[str]) -> str:
     masked = _CODE_SPAN.sub(lambda m: 'x' * len(m.group(0)), line)             # (the code spans are not read, and keep their length)
     pieces, last, start = [], 0, 0
     while True:
@@ -141,13 +152,18 @@ def _translate_line(line: str, url: str, submodules: Dict[str, str], ref: str) -
         else:
             bare, space, title = inner.partition(' ')
             rest = space + title
-        translated = _translate_target(bare, opening > 0 and masked[opening - 1] == '!', url, submodules, ref)
+        image = opening > 0 and masked[opening - 1] == '!'
+        translated = _translate_target(bare, image, url, submodules, ref)
         pieces.append(line[last:close + 2] + (f"<{translated}>" if angled else translated) + rest)
         last, start = end - 1, end - 1
+        if image and image_class:                                                # (the block of attributes that may follow the image)
+            attributes = _ATTRIBUTES.match(line, end)
+            pieces.append(')' + _with_class(attributes.group(0) if attributes else '', image_class))
+            last = start = attributes.end() if attributes else end
     return ''.join(pieces) + line[last:]
 
 
-def translate_links(text: str, url: str, submodules: Optional[Dict[str, str]] = None, ref: str = BRANCH) -> str:
+def translate_links(text: str, url: str, submodules: Optional[Dict[str, str]] = None, ref: str = BRANCH, image_class: Optional[str] = None) -> str:
     """
     Make absolute the relative links of a README.
 
@@ -156,6 +172,11 @@ def translate_links(text: str, url: str, submodules: Optional[Dict[str, str]] = 
     submodule, with the anchor that it has, and not on ``ref``, which is the one of this repository. Anything else is left as it is: an
     absolute link, a link to an anchor of the same page, the code (fenced blocks and spans). The text that is translated once is not changed
     by a second translation.
+
+    The page of the documentation can ask for a class on each image (``image_class``): the Markdown of MyST has it as a block of attributes
+    after the image, ``![figure](figure.svg){.dark-light}``, which is added to the image that has no such block, and in the block that has
+    one without the class. It is not for PyPI, which would show the block as text. The class is for the theme of the documentation, which in its dark mode
+    gives a white background to an image without ``dark-light``, and that shows around the rounded corners of the figures.
 
     Parameters
     ----------
@@ -168,6 +189,8 @@ def translate_links(text: str, url: str, submodules: Optional[Dict[str, str]] = 
     ref : str, optional
         The branch, the tag or the commit that the absolute links are on, ``main`` by default (:func:`current_ref` gives the commit that the sources
         are at).
+    image_class : str, optional
+        The class that each image of the text has to have, none by default (the text keeps the images as they are).
 
     Returns
     -------
@@ -177,8 +200,10 @@ def translate_links(text: str, url: str, submodules: Optional[Dict[str, str]] = 
     Raises
     ------
     ValueError
-        If a relative link goes up (``..``) or has no path, which the README of a repository does not do.
+        If a relative link goes up (``..``) or has no path, which the README of a repository does not do, or if ``image_class`` is not a name of class.
     """
+    if image_class is not None and not _CLASS.fullmatch(image_class):
+        raise ValueError(f"The class {image_class!r} of the images is not the name of a class")
     submodules = {} if submodules is None else submodules
     lines, fence = [], None
     for line in text.splitlines(keepends=True):
@@ -191,15 +216,17 @@ def translate_links(text: str, url: str, submodules: Optional[Dict[str, str]] = 
             fence = opening.group(1)
             lines.append(line)
         else:
-            lines.append(_translate_line(line, url, submodules, ref))
+            lines.append(_translate_line(line, url, submodules, ref, image_class))
     return ''.join(lines)
 
 
-def translated_readme(root: pathlib.Path, url: str, ref: Optional[str] = None) -> str:
+def translated_readme(root: pathlib.Path, url: str, ref: Optional[str] = None, image_class: Optional[str] = None) -> str:
     """
     The README of the sources at ``root`` with its relative links made absolute, as PyPI and the documentation show it.
 
-    ``ref`` is where the absolute links are, the commit that the sources are at by default (:func:`current_ref`).
+    ``ref`` is where the absolute links are, the commit that the sources are at by default (:func:`current_ref`), and ``image_class``
+    the class that each image has to have, none by default (:func:`translate_links`): the documentation asks for it and PyPI does not.
     """
     root = pathlib.Path(root)
-    return translate_links((root / 'README.md').read_text(encoding='utf-8'), url, submodule_addresses(root, url), current_ref() if ref is None else ref)
+    return translate_links((root / 'README.md').read_text(encoding='utf-8'), url, submodule_addresses(root, url), current_ref() if ref is None else ref,
+                           image_class)

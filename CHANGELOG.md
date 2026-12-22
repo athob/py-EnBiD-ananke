@@ -44,6 +44,12 @@ from the release notes and the history. The package did not start with 0.2.0: it
   committed, a copy of the files without the history of git) they are those of `main`, as the addresses of the README were. The
   long description has the text that it had, with these addresses. Tests check the translation, the commit, the links of the README, the
   long description and the hook of the documentation, which was not run with Sphinx.
+- The images of the README have the class `dark-light` on the home page of the documentation, as the figures of the docstrings do: the
+  theme gives a white background to an image without it in its dark mode, which shows around the rounded corners of the figures. The
+  hook that puts the README in the home page adds it, with the attributes of MyST (`![...](...){.dark-light}`, an extension that the
+  documentation enables already), to each image that does not have it. The long description of PyPI and the README on GitHub do not
+  have it: it would show as text. Tests check it on every image of the home page and on none of the long description; Sphinx and MyST
+  were not run here.
 
 ### Fixed
 
