@@ -19,6 +19,10 @@ from the release notes and the history. The package did not start with 0.2.0: it
   space in a box for each particle, the smoothing over the neighbours with its two corrections, how much an estimate scatters, and the
   options with the defaults of the package. Tests check its values and its numbers against the package, and what it says of the
   estimates and of the algorithm against the real EnBiD and its source.
+- A figure of the tree of EnBiD in that section, on a toy set of particles in two dimensions: the first cut with its entropies, and the
+  boxes that the cuts of the lowest entropy and the cuts in turn make. A script, `docs/make_tree_figures.py`, draws it from a port of the
+  tree of EnBiD, and tests check that the densities of the port are those of the real EnBiD, in 3 and in 6 dimensions, and that the figure
+  shows what the tree is.
 
 ### Fixed
 
