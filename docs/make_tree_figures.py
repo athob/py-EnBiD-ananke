@@ -207,16 +207,34 @@ def internal_nodes(node):
 
 # -- the figure --------------------------------------------------------------------------------------------------------------------------
 PANELS = ["the first cut", "entropy cuts", "alternating cuts"]
+RESULT = "the first estimate"
 GROUP_LABEL = "the rest of the cuts as"
 LEGEND = [("particle", None, "particle"), ("cut", 0, "cut at a value of x"), ("cut", 1, "cut at a value of y")]
-WIDTHS = [1.8, 1.4, 1.1, 0.8, 0.6]          # the width of a cut, by its depth in the tree (the cuts of a deeper level are thinner)
+STRETCH = 1.2                                 # (the panels are this much taller than the toy is, which stretches it along y by the same factor in all of them)
+WIDTHS = [1.6, 1.3, 1.0, 0.75, 0.55]          # the width of a cut, by its depth in the tree (the cuts of a deeper level are thinner)
+# the shades of the density of a particle, from the sparsest to the densest (in the light mode, then in the dark one: the densest is the
+# most prominent on either background)
+RAMP = [("#d6e6f5", "#1a3552"), ("#a9cbe8", "#27567f"), ("#74a9d8", "#3a7bb0"), ("#3e7fc1", "#5fa0d6"), ("#1f559b", "#9cc7ee"), ("#0b2d63", "#d6e9fb")]
 EXTRA_CSS = (".pt{fill:%s}\n.hist{fill-opacity:0.35}\n.frame{fill:none}\n.cutline{fill:none;stroke-linecap:round}\n"
-             ".grp{fill:none;stroke:%s;stroke-width:1.2;stroke-dasharray:1.5 4.5;stroke-linecap:round}\n"
-             "@media (prefers-color-scheme:dark){.pt{fill:%s}.grp{stroke:%s}}\n")
+             ".grp{fill:none;stroke:%s;stroke-width:1.2;stroke-dasharray:1.5 4.5;stroke-linecap:round}\n%s\n"
+             "@media (prefers-color-scheme:dark){.pt{fill:%s}.grp{stroke:%s}%s}\n")
+
+
+def ramp_css(mode):
+    """The rules of the shades of the density, for the light mode (0) or the dark one (1)."""
+    return "".join(f".r{k}{{fill:{colors[mode]}}}" for k, colors in enumerate(RAMP))
+
+
+def shades_of(densities, reference=None):
+    """The shade of each density: the logarithm of the densities of ``reference`` (the densities themselves by default), from its fifth
+    to its ninety-fifth percentile, is cut in as many equal parts as there are shades, and the densities outside are in the last ones."""
+    logs = np.log10(densities if reference is None else reference)
+    edges = np.linspace(*np.percentile(logs, [5, 95]), len(RAMP) + 1)[1:-1]
+    return np.digitize(np.log10(densities), edges)
 
 
 def extra_css():
-    return EXTRA_CSS % (STYLE.INK[0], STYLE.MUTED[0], STYLE.INK[1], STYLE.MUTED[1])
+    return EXTRA_CSS % (STYLE.INK[0], STYLE.MUTED[0], ramp_css(0), STYLE.INK[1], STYLE.MUTED[1], ramp_css(1))
 
 
 def head(total, title, description):
@@ -226,23 +244,24 @@ def head(total, title, description):
 def tree_figure():
     """The figure: the first cut, which both ways to cut start with, with its entropies, and the boxes that each way ends with."""
     points = toy_particles()
-    root_e, leaves_e, _ = build_tree(points, entropy=True)
+    root_e, leaves_e, first = build_tree(points, entropy=True)
     root_a, leaves_a, _ = build_tree(points, entropy=False)
-    box_width, left, gap, top = 186.0, 26.0, 36.0, 8.0
+    shades = shades_of(first)
+    box_width, left, top = 134.0, 26.0, 8.0
     scale = box_width / (root_e.high[0] - root_e.low[0])
-    box_height = scale * (root_e.high[1] - root_e.low[1])
+    box_height = STRETCH * scale * (root_e.high[1] - root_e.low[1])
     body = []
 
     def place(x0, y0):
         """The pixel of a point of the toy, for a panel whose box has its top left corner at (x0, y0)."""
-        return (lambda x: x0 + scale * (x - root_e.low[0])), (lambda y: y0 + scale * (root_e.high[1] - y))
+        return (lambda x: x0 + scale * (x - root_e.low[0])), (lambda y: y0 + STRETCH * scale * (root_e.high[1] - y))
 
     def frame(x0, y0):
         return f'<rect class="axis frame" x="{x0}" y="{y0}" width="{box_width}" height="{box_height:.1f}"/>'
 
     def dots(x0, y0):
         px, py = place(x0, y0)
-        return [f'<circle class="pt" cx="{px(x):.1f}" cy="{py(y):.1f}" r="2"/>' for x, y in points]
+        return [f'<circle class="pt" cx="{px(x):.1f}" cy="{py(y):.1f}" r="1.7"/>' for x, y in points]
 
     def cut_line(node, x0, y0, width, dashed=False):
         px, py = place(x0, y0)
@@ -258,11 +277,12 @@ def tree_figure():
 
     y0 = top + 48.0
     title_y = top + 16.0                                # (the baseline of the title of the first cut and of the label of the frame)
-    panels_x = [left + k * (box_width + gap) for k in range(3)]
-    # the two ways to go on, which start from the first cut, are grouped
+    panels_x = [left, left + box_width + 34.0, left + 2 * box_width + 34.0 + 22.0]
     group_x, group_end = panels_x[1] - 12, panels_x[2] + box_width + 10
+    panels_x.append(group_end + 24.0)                   # (the map of the first estimate, after the two ways to cut)
+    # the two ways to go on, which start from the first cut, are grouped
     body.append(f'<rect class="grp" x="{group_x}" y="{top - 2}" width="{group_end - group_x}" height="{y0 + box_height + 10 - top + 2:.1f}" rx="12"/>')
-    body.append(text(panels_x[1] + box_width + gap / 2, y0 + box_height / 2 + 4, "or", "ts", "middle"))
+    body.append(text(panels_x[1] + box_width + 11, y0 + box_height / 2 + 4, "or", "ts", "middle"))
     # the first cut: the particles, their counts in as many equal bins as particles along each axis, and the entropies
     body.append(text(panels_x[0], title_y, PANELS[0], "th"))
     body.append(text(group_x + 14, title_y, GROUP_LABEL, "th"))
@@ -301,7 +321,21 @@ def tree_figure():
         for node in internal_nodes(root):
             body.append(cut_line(node, x, y0, WIDTHS[min(node.depth, len(WIDTHS) - 1)]))
         body += dots(x, y0)
-    # the legend, in the room to the right of the entropies: the particles, which the three panels have, and then the cuts
+    # the first estimate of each particle, from the boxes of the entropy cuts, in shades, with the way it comes from them
+    body.append(text(panels_x[3], title_y, RESULT, "th"))
+    body.append(frame(panels_x[3], y0))
+    mx, my = place(panels_x[3], y0)
+    for (x, y), shade in zip(points, shades):
+        body.append(f'<circle class="r{shade}" cx="{mx(x):.1f}" cy="{my(y):.1f}" r="2.4"/>')
+    start, end = panels_x[1] + box_width / 2, panels_x[3] + box_width / 2
+    body.append(f'<path class="arr" d="M{start:.1f} {bottom + 5:.1f}V{bottom + 17:.1f}H{end:.1f}V{bottom + 6:.1f}"/>')
+    sub_y = (title_y + y0) / 2 + 4                                   # (the scale of the shades, above the map, on the line of the subtitles: sparser, the shades, denser)
+    scale_x = panels_x[3] + (box_width - 10 * len(RAMP)) / 2
+    body.append(text(scale_x - 5, sub_y, "sparser", "ts", "end"))
+    for k in range(len(RAMP)):
+        body.append(f'<rect class="r{k}" x="{scale_x + 10 * k:.1f}" y="{sub_y - 9:.1f}" width="10" height="10"/>')
+    body.append(text(scale_x + 10 * len(RAMP) + 5, sub_y, "denser", "ts"))
+    # the legend, in the room to the right of the entropies: the particles, which the panels have, and then the cuts
     legend_y = bottom + 42
     lx = panels_x[0] + 168
     for kind, axis, label in LEGEND:
@@ -318,7 +352,8 @@ def tree_figure():
                  "which gives the entropy of each (a lower value along y than along x), and the root box is cut along y, at the median, halfway "
                  "between the two middle particles. Then, one way or the other, the rest of the cuts: the 44 boxes, one for each particle, that "
                  "the cuts of the lowest entropy make, which are long and thin where the particles are in a band, or the boxes that the cuts "
-                 "that alternate between the axes make.")
+                 "that alternate between the axes make. Last, the first estimate of the density of each particle, its mass over the volume of its "
+                 "box, from the boxes of the cuts of the lowest entropy, in shades from the sparsest to the densest.")
             + "\n".join(body) + "\n</svg>\n")
 
 

@@ -310,7 +310,7 @@ def test_the_text_says_what_the_tests_of_the_source_check():
                       "$2 N^{1/d} s$", "$10 N^{1/d} s$", "brought to $2 s$ from them", "a fraction $1/N$ of its extent",
                       "the product of its sides, and a first estimate of its density, $m / V$"):
         assert statement in tree, statement
-    for statement in ("the mean side $s_k$ of the boxes that are near it", "add up to the volume of one box", "itself included",
+    for statement in ("the mean side $s_k$ of the boxes that are near it", "has the shape of the box of the particle, starts at 1.2 times it and is doubled until it holds one box of the tree in all, counting for each box the fraction of it that falls inside", "itself included",
                       "(64 by default; a set has to hold at least that many particles)", "The farthest neighbour has no weight, since $W(1) = 0$",
                       "at a distance $h\\,d / (d + 1)$", "more than $25\\,$ times their extent divided by `ngb`", "half the extent of the neighbours",
                       "the search is made once more", "$W(u) = f_d \\, (1 - u^2) \\quad (u < 1)$".replace("$", "")):
