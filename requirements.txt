@@ -1,0 +1,6 @@
+# What py-EnBiD-ananke needs to run. setup.py reads this file, one requirement on each line (read_requirements in src/_build_utils.py), and
+# the sdist holds it (MANIFEST.in), because the wheel is built from the sdist. A line is the name of a package and its bounds, and nothing
+# else: no option, URL, extra or marker. The README says the same bounds, and a test checks that they agree.
+numpy>=1.22,<3
+pandas>=2,<4
+scikit-learn>=1.1,<2

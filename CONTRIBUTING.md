@@ -67,6 +67,11 @@ wheel is built, checks that the system has `tar`, GNU make and g++, downloads En
 Only then does it collect the files of the package, the executables among them: `make_package_data`
 gives the patterns of the files to collect, which are read at that point.
 
+What the package requires to run is in `requirements.txt`, one package on each line with its bounds (no
+option, URL, extra or marker, which `read_requirements` in `src/_build_utils.py` refuses). `setup.py` reads
+that file, and the sdist holds it (`MANIFEST.in`, and `.github/scripts/check_dist.py` asks for it), because the
+wheel is built from the sdist. The README gives the same bounds, and a test checks that they agree.
+
 So EnBiD is built once by a `pip install`, and not when pip only asks what the package requires
 or what its metadata is, nor when the sdist is made: the sdist holds no EnBiD, and `MANIFEST.in`
 keeps its folder out even when your tree has built it. `src/tests/test_build_flow.py` checks all

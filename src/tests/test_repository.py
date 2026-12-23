@@ -543,9 +543,8 @@ def test_the_readme_says_what_setup_py_and_the_build_tools_require():
     # the bounds of the dependencies, the versions of the tools the build needs and the Pythons, in the README, which
     # the documentation is built from, are those the code enforces
     setup = read("setup.py")
-    install_requires = re.search(r"install_requires\s*=\s*\[(.*?)\]", setup).group(1)
-    bounds = re.findall(r"['\"]([A-Za-z0-9_.-]+)>=([\d.]+),<([\d.]+)['\"]", install_requires)
-    assert bounds, "install_requires was not read"
+    bounds = re.findall(r"^([A-Za-z0-9_.-]+)>=([\d.]+),<([\d.]+)$", read("requirements.txt"), flags=re.MULTILINE)
+    assert bounds, "requirements.txt was not read"
     build = read("src/_build_utils.py")
     make = re.search(r'MIN_MAKE_VERSION\s*=\s*Version\("([\d.]+)"\)', build).group(1)
     gpp = re.search(r'MIN_GPP_VERSION\s*=\s*Version\("([\d.]+)"\)', build).group(1)
@@ -674,3 +673,27 @@ def test_editorconfig_asks_of_json_files_the_indent_that_zenodo_json_has():
         if size and (header == "*" or "json" in header):
             asked = int(size.group(1))
     assert asked == indent
+
+
+def test_the_requirements_of_the_package_are_in_a_file_that_setup_reads_and_that_the_sdist_holds():
+    # the wheel is built from the sdist, so that a requirements file that the sdist does not hold fails the build of the wheel
+    tree = ast.parse(read("setup.py"))
+    requirements = [node for node in tree.body if isinstance(node, ast.Assign) and [t.id for t in node.targets if isinstance(t, ast.Name)] == ["install_requires"]]
+    assert len(requirements) == 1
+    call = requirements[0].value
+    assert isinstance(call, ast.Call) and getattr(call.func, "id", "") == "read_requirements" and "requirements.txt" in ast.dump(call)
+    setup_call = next(node.value for node in tree.body if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call) and getattr(node.value.func, "id", "") == "setup")
+    keywords = {keyword.arg: keyword.value for keyword in setup_call.keywords}
+    assert isinstance(keywords["install_requires"], ast.Name) and keywords["install_requires"].id == "install_requires"     # (no list in setup() itself)
+    assert re.search(r"^include requirements\.txt$", read("MANIFEST.in"), flags=re.MULTILINE), "the sdist does not hold the requirements"
+    assert '"requirements.txt"' in read(".github/scripts/check_dist.py"), "the check of the sdist does not ask for the requirements"
+    assert (ROOT / "requirements.txt").is_file()
+
+
+def test_the_requirements_file_is_one_that_the_reader_takes_with_each_package_once_and_the_names_of_pypi():
+    from packaging.requirements import Requirement
+    from .. import _build_utils
+    requirements = _build_utils.read_requirements(ROOT / "requirements.txt")
+    parsed = [Requirement(text) for text in requirements]
+    assert requirements and all(item.specifier for item in parsed), "each requirement has bounds"
+    assert {item.name for item in parsed} >= {"numpy", "pandas", "scikit-learn"}

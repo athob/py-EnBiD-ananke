@@ -22,6 +22,9 @@ from src._constants import NAME, SRC_DIR
 from src._readme_links import translated_readme
 from src.__metadata__ import *
 
+# (the requirements are in a file, which the sdist holds: the wheel is built from it)
+install_requires = read_requirements(pathlib.Path(__file__).parent / 'requirements.txt')
+
 # (the README has relative links, which GitHub follows inside of the repository: PyPI needs them absolute, on the commit that the package is built from)
 long_description = translated_readme(pathlib.Path(__file__).parent, __url__)
 
@@ -44,7 +47,7 @@ setup(name=NAME,
       package_dir={'': SRC_DIR},
       package_data=make_package_data(),
       include_package_data=True,
-      install_requires=['numpy>=1.22,<3', 'pandas>=2,<4', 'scikit-learn>=1.1,<2'],
+      install_requires=install_requires,
     #   ext_modules=[setuptools.extension.Extension('', [])],
       cmdclass=make_cmdclass(),
       )

@@ -64,6 +64,11 @@ from the release notes and the history. The package did not start with 0.2.0: it
   documentation enables already), to each image that does not have it. The long description of PyPI and the README on GitHub do not
   have it: it would show as text. Tests check it on every image of the home page and on none of the long description; Sphinx and MyST
   were not run here.
+- What the package requires to run is in a file, `requirements.txt`, one package on each line with its bounds, and no more in a list of
+  `setup.py`, which reads it (`read_requirements` in `src/_build_utils.py`, that refuses an option, a URL, an extra, a marker, a package that
+  is there twice and a file without any requirement). The sdist holds the file (`MANIFEST.in`, and the check of the distributions asks for it),
+  because the wheel is built from the sdist. The requirements are the same as they were, and so is the metadata of the package. Tests check the
+  reader, the file, `setup.py`, the sdist and the README, which says the same bounds.
 
 ### Fixed
 

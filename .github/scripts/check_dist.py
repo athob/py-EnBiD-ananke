@@ -46,6 +46,7 @@ SDIST_REQUIRED = [  # relative to the directory the sdist unpacks into
     "COPYRIGHT",
     "setup.py",
     "README.md",
+    "requirements.txt",
     "src/_build_utils.py",
     f"src/{PACKAGE}/__init__.py",
     f"src/{PACKAGE}/py.typed",
