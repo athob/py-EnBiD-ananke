@@ -39,6 +39,11 @@ from the release notes and the history. The package did not start with 0.2.0: it
   and of the modules, that are in the package. The rule of the commit and the pinning are in `_builtin_utils.py` of the package, which
   the translator of the README (`src/_readme_links.py`) loads by its path for the same rule, so that the two agree. Tests check them
   on fake modules and on the import of the package.
+- The translator of the README (`src/_readme_links.py`) puts a link of the README to the page of a submodule (the address that `.gitmodules`
+  gives, with its anchor if it has one) on the commit that the submodule is at, as it does for the links to the files of the repository:
+  the page of PyPI and the documentation then show the sections that the submodule has at that commit. This repository has no link of the kind
+  (the translator is the same in the three repositories, and the links are those of py-ananke to its two siblings), so nothing changes here.
+  Tests check it on made-up submodules.
 
 ### Changed
 
