@@ -16,8 +16,8 @@
 """
 Tests that what the documentation of ``run_enbid`` says of its options is what EnBiD does: the options that it says do not work
 stop the run, the ones that it says work do, and the scaling and the splitting positions are those that it says, which the tests
-check with the real EnBiD (they are run when the executables are built, and skipped otherwise) and in its source, which the build
-leaves next to the executables.
+check with the real EnBiD (they are run when the executables are built, and skipped otherwise). Nothing here reads the C++ source of
+EnBiD: what a backend does is its own business.
 """
 import re
 import subprocess
@@ -32,11 +32,6 @@ from .utils import in_tmp_wd
 built = CONSTANTS.enbid3d.is_file() and CONSTANTS.enbid6d.is_file()
 needs_enbid = pytest.mark.skipif(not built, reason="EnBiD is not built (installing the package builds it)")
 needs_docstrings = pytest.mark.skipif(run_enbid.__doc__ is None, reason="Python runs with -OO: there are no docstrings")
-
-
-def source_of_enbid(name):
-    """The text of a file of the C++ source of EnBiD, which is next to the executables once they are built."""
-    return (CONSTANTS.enbid3d.parent / "src" / name).read_text(encoding="latin-1")
 
 
 def documentation_of(option):
@@ -88,19 +83,7 @@ def test_the_documentation_of_the_spatial_scale_and_of_the_cubic_cells_says_that
     assert "cubic cells" in cubic and "the same along the three position axes" in cubic and "Default to 0" in cubic
 
 
-# -- what EnBiD does ---------------------------------------------------------------------------------------------------------------
-
-@needs_enbid
-def test_the_median_splitting_sorts_the_particles_of_the_node_and_cuts_between_the_middle_ones_and_the_mean_one_cuts_around_the_mean():
-    source = source_of_enbid("tree.cpp")
-    start = source.index("if(All.MedianSplittingOn==1)")
-    middle = source.index("else", start)
-    by_median, by_mean = source[start:middle], source[middle:source.index("//------", middle)]
-    assert "sort2(nfreep->count,lr,li)" in by_median and "jl=nfreep->count/2" in by_median and "kmean" not in by_median
-    assert "<= kmean[k]" in by_mean and "sort2" not in by_mean
-    assert "kcut=(kleft+kright)/2.0" in source
-    assert 'strcpy(tag[nt],"MedianSplittingOn");' in source_of_enbid("begrun.cpp")
-
+# -- what EnBiD does, measured with the real program ----------------------------------------------------------------------------------
 
 @needs_enbid
 @in_tmp_wd
@@ -110,16 +93,6 @@ def test_the_two_ways_to_split_give_different_densities_of_the_same_data():
     mean = enbid(points, name="mean", verbose=False, ngb=16, median_splitting_on=0)
     assert np.isfinite(median).all() and np.isfinite(mean).all()
     assert not np.allclose(median, mean, rtol=1e-3)
-
-
-@needs_enbid
-def test_the_source_divides_the_three_position_coordinates_by_the_spatial_scale_when_it_is_positive_and_the_6d_only():
-    init = source_of_enbid("init.cpp")
-    assert "if(All.SpatialScale>0)" in init and "if(ND==6)" in init
-    assert re.search(r"if\(ND==6\)\s*\{\s*for\(j=0;j<3;j\+\+\)\s*All\.hs\[j\]=All\.SpatialScale;", init)
-    assert "P[i].Pos[j]=P[i].Pos[j]/All.hs[j];" in init
-    assert "All.hs[j]=All.hs[j]/h2;" in init          # (0: the spread of each coordinate, relative to the largest)
-    assert "Density= ngb_treedensity_sphere_nometric(xyz, nodes1,desngbB,pqxB,pqStartB,idoneB,imarkB)/All.hsv;" in source_of_enbid("ngb_search.cpp")
 
 
 @needs_enbid

@@ -74,6 +74,8 @@ from the release notes and the history. The package did not start with 0.2.0: it
   tree and the estimate in the source (the first box, the cuts, the faces of the boxes, the metric, the sum of the kernels, the volume
   correction, the smoothings and the kernels) are removed. The sentences of the README are as they were, and the one test that pins them
   stays. The tests that run the real EnBiD and measure its estimates are kept.
+- The same for the tests of the options that the documentation of `run_enbid` describes (`test_documented_options.py`): the two tests that
+  looked for the median splitting and the spatial scale in the C++ source are removed, and the ones that run the real EnBiD are kept.
 
 ### Fixed
 
@@ -93,7 +95,7 @@ from the release notes and the history. The package did not start with 0.2.0: it
   divides the three position coordinates by its value when there are velocities. `part_boundary` says what 0 and 1 do. `type_list_on`
   and `periodic_boundary_on` say that they have to stay 0, since a run stops if either is 1. `name` says that it is needed, where
   it said that it was optional: without it, `NotImplementedError` is raised. Tests check each statement against the real EnBiD
-  and its source.
+  (they run it, and no longer read its source).
 
 ## [1.0.1] - 2026-12-17
 
