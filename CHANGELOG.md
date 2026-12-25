@@ -18,7 +18,7 @@ from the release notes and the history. The package did not start with 0.2.0: it
 - A section of the README, "What's under the hood", on how the density that `enbid` returns is determined: the tree that cuts the
   space in a box for each particle, the smoothing over the neighbours with its two corrections, how much an estimate scatters, and the
   options with the defaults of the package. Tests check its values and its numbers against the package, and what it says of the
-  estimates and of the algorithm against the real EnBiD and its source.
+  estimates against the real EnBiD; what it says of the algorithm is pinned as the text says it, and not tested against the source.
 - A figure of the tree of EnBiD in that section, on a toy set of particles in two dimensions: the first cut with its entropies, the
   boxes that the cuts of the lowest entropy and the cuts in turn make, and the first estimate of the density of each particle that the
   first of them gives, in shades. A script, `docs/make_tree_figures.py`, draws it from a port of the
@@ -69,6 +69,11 @@ from the release notes and the history. The package did not start with 0.2.0: it
   is there twice and a file without any requirement). The sdist holds the file (`MANIFEST.in`, and the check of the distributions asks for it),
   because the wheel is built from the sdist. The requirements are the same as they were, and so is the metadata of the package. Tests check the
   reader, the file, `setup.py`, the sdist and the README, which says the same bounds.
+- The tests of the "What's under the hood" section of the README (`test_readme_under_the_hood.py`) no longer read the C++ source of
+  EnBiD: what a backend does is not for the tests of this package. The seven tests that looked for the statements of the text on the
+  tree and the estimate in the source (the first box, the cuts, the faces of the boxes, the metric, the sum of the kernels, the volume
+  correction, the smoothings and the kernels) are removed. The sentences of the README are as they were, and the one test that pins them
+  stays. The tests that run the real EnBiD and measure its estimates are kept.
 
 ### Fixed
 

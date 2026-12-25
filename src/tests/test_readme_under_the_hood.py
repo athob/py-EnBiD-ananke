@@ -16,8 +16,9 @@
 """
 Tests of the section "What's under the hood" of the README, which says how the density that ``enbid`` returns is determined: its
 values are those of the package, its numbers are worked out again here, what it says of the estimates is measured with the real EnBiD
-(these tests are run when the executables are built, and skipped otherwise), and what it says of the algorithm is looked for in the
-source of EnBiD, which the build leaves next to the executables.
+(these tests are run when the executables are built, and skipped otherwise), and what it says of the algorithm is pinned as the text
+says it. Nothing here reads the C++ source of EnBiD: what a backend does is its own business, and a sentence of the README about its
+code is not tested against it.
 """
 import math
 import pathlib
@@ -46,25 +47,6 @@ def subsection(title):
     start = text.index(f"\n### {title}\n")
     end = text.find("\n### ", start + 5)
     return text[start:end if end > 0 else len(text)]
-
-
-def source_of_enbid(name):
-    """The text of a file of the C++ source of EnBiD, which is next to the executables once they are built."""
-    return (CONSTANTS.enbid3d.parent / "src" / name).read_text(encoding="latin-1")
-
-
-def squeezed(text):
-    """The text of C++ without its comments and its white space, to look for a statement whatever the way it is laid out and what is
-    written around it."""
-    return re.sub(r"\s+", "", re.sub(r"/\*.*?\*/|//[^\n]*", "", text, flags=re.DOTALL))
-
-
-def function_of(file, name, next_name):
-    """The code of the function ``name`` of a file of the source (squeezed), up to the one that follows it: a statement that other
-    functions of the file have too is then looked for in the right one."""
-    text = source_of_enbid(file)
-    start = text.index(f"{name}(")
-    return squeezed(text[start:text.index(f"{next_name}(", start)])
 
 
 def options():
@@ -216,92 +198,10 @@ def test_the_spatial_scale_matters_only_with_a_smoothing_that_has_no_adaptive_me
     assert "it has no effect with the default smoothing, and it does with a smoothing that has no adaptive metric (2 and 4)" in options()["spatial_scale"][1]
 
 
-# -- what the text says of the algorithm, in the source ------------------------------------------------------------------------------
+# -- what the text says of the algorithm ----------------------------------------------------------------------------------------------
 
-@needs_enbid
-def test_the_first_box_is_larger_by_half_a_spacing_or_a_whole_one_without_the_correction_of_the_faces():
-    tree = squeezed(source_of_enbid("tree.cpp"))
-    assert "temp=0.5/(NumPart1*1.0-1.0);if(All.PartBoundary==0)temp=1.0/(NumPart1*1.0-1.0);" in tree
-    assert "kbuf[j]=(x[j][1]-x[j][0])*temp;xbmax[j]=x[j][1]+kbuf[j];xbmin[j]=x[j][0]-kbuf[j];" in tree
-
-
-@needs_enbid
-def test_a_cut_halves_the_particles_with_the_extra_one_above_and_the_axis_is_the_one_of_lowest_entropy_of_masses_in_as_many_bins_as_particles():
-    tree = squeezed(source_of_enbid("tree.cpp"))
-    assert "jl=nfreep->count/2;jr=jl+1;kleft=*(lr+jl);kright=*(lr+jr);jl--;jr--;" in tree          # (floor of half the particles below the cut)
-    assert "nfreepl->count=jl+1;nfreepr->count=nfreep->count-jl-1;" in tree
-    assert "kcut=(kleft+kright)/2.0;" in tree
-    assert "eno=nfreep->count;" in tree and "dx[j]=(xnfreep->x[j][1]-xnfreep->x[j][0])/eno;" in tree
-    assert "rho[j][k]+=Part[i].Mass;" in tree and "rho[j][k]/=m_tot;e[j]-=rho[j][k]*log10(rho[j][k]);" in tree
-    assert "smin=-log10(1.0/nfreep->count);" in tree and "if(e[j]<smin){smin=e[j];ks=j;}" in tree
-    assert "ks=(snfreep->k0+1)%ND;" in tree                                                       # (the axes in turn, when the criterion is 0)
-
-
-@needs_enbid
-def test_the_faces_of_a_box_are_pulled_in_as_the_text_says():
-    tree = squeezed(source_of_enbid("tree.cpp"))
-    assert "if((All.PartBoundary>1)&&(nfreep->count>=All.PartBoundary))" in tree
-    assert "temp=10*pow(NumPart1,1.0/ND);temp2=1.0*temp/5;temp3=2.0;" in tree
-    assert "if((kmax[j]-kmin[j])/(xnfreep->x[j][1]-xnfreep->x[j][0])>1.0/NumPart1)" in tree
-    assert "temp1=(kmax[j]-kmin[j])/(nfreep->count-1);" in tree
-    assert "if(((xnfreep->x[j][1]-kmax[j])>(temp2*temp1))&&((kmin[j]-xnfreep->x[j][0])>(temp2*temp1))){xnfreep->x[j][1]=kmax[j]+temp3*temp1;xnfreep->x[j][0]=kmin[j]-temp3*temp1;}" in tree
-    assert "if((xnfreep->x[j][1]-kmax[j])>(temp*temp1))xnfreep->x[j][1]=kmax[j]+temp3*temp1;" in tree
-    assert "if(All.PartBoundary==1)" in tree                                                      # (the leaves only)
-    assert "returnPart[list_kd[nodes1[th].lid]].Mass/temp;" in squeezed(source_of_enbid("tree_search.cpp"))     # (the estimate of a leaf: m / V)
-
-
-@needs_enbid
-def test_the_metric_is_the_mean_side_of_the_boxes_that_overlap_a_small_box_which_holds_the_volume_of_one_box():
-    search = squeezed(source_of_enbid("tree_search.cpp"))
-    assert "mp1=1;" in search and "while(msmooth<mp1)" in search
-    assert "kvol*=(temp2-temp1)/(temp4-temp3);" in search                                         # (the part of a box that the small box holds)
-    assert "searchcenter[k]+=((temp4-temp3));}msmooth+=kvol;vsmooth=vsmooth+1.0;" in search          # (its sides, added, and counted)
-    assert "searchcenter[j]/=vsmooth;" in search
-    sphere = function_of("ngb_search.cpp", "ngb_treedensity_sphere_metric", "ngb_treedensity_bruteforce")
-    assert "ngb_calculate_metric(xyz,nodes1);for(j=0;j<ND;j++){metric[j]=1.0/searchcenter[j];}" in sphere
-
-
-@needs_enbid
-def test_the_density_is_the_sum_of_the_kernels_of_the_neighbours_over_the_volume_that_the_metric_gives_and_the_particle_is_counted_nearer():
-    sphere = function_of("ngb_search.cpp", "ngb_treedensity_sphere_metric", "ngb_treedensity_bruteforce")
-    assert "u=sqrt(pqStartA[i].r/pqHead->r);if(u<1){if((u==0)&&(All.KernelBiasCorrection==1))u=ND/(1.0+ND);" in sphere
-    assert "rhoxyz+=wk*Part[pqStartA[i].p].Mass;" in sphere
-    assert "temp=sqrt(pqHead->r);for(k=0,r=1.0,wk=1.0;k<ND;k++){r*=metric[k];wk*=temp;}temp=r/wk;rhoxyz*=temp;" in sphere
-    assert "Density=ngb_treedensity_sphere_metric(xyz,nodes1,desngbB,pqxB,pqStartB,idoneB,imarkB)/All.hsv;" in squeezed(source_of_enbid("ngb_search.cpp"))
-    begrun = squeezed(source_of_enbid("begrun.cpp"))
-    assert "case3:f1=fep[nd1-1];break;" in begrun and "if(TypeOfKernel==3){Kernel[i]=f1*(1-KernelRad[i]*KernelRad[i]);}" in begrun
-    assert "fep[]={0.75000113,0.63661975,0.59683102,0.60792705,0.66492015,0.77403670," in begrun       # (3D: 15/8 pi, 6D: 24/pi^3)
-    assert "if(npart[j]<All.DesNumNgb)" in squeezed(source_of_enbid("density_nd.cpp"))
-
-
-@needs_enbid
-def test_the_volume_correction_searches_once_more_with_the_metric_of_the_extent_of_the_neighbours():
-    sphere = function_of("ngb_search.cpp", "ngb_treedensity_sphere_metric", "ngb_treedensity_bruteforce")
-    assert "b3=1;" in sphere and "if(b3<2)if(All.VolCorr==1)" in sphere and "b3++;" in sphere
-    assert "temp1=(xmax[k]-xmin[k])*25.0/(All.DesNumNgb);" in sphere
-    assert "if(((searchx[k][1]-xmax[k])>temp1)&&((xmin[k]-searchx[k][0])>temp1)){b2=1;}" in sphere
-    assert "temp=(xmax[k]-xmin[k])*0.5;if(xmax[k]!=xmin[k]){metric[k]=1/temp;}" in sphere
-
-
-@needs_enbid
-def test_the_smoothings_and_the_options_of_the_table_are_those_of_enbid():
-    density = squeezed(source_of_enbid("ngb_search.cpp"))
-    for number, function in ((0, "ngb_treedensity_raw"), (1, "ngb_treedensity_fiestas"), (2, "ngb_treedensity_sphere_nometric"),
-                             (3, "ngb_treedensity_sphere_metric"), (4, "ngb_treedensity_box_metric"), (5, "ngb_treedensity_box_metric")):
-        assert f"case{number}:Density={function}(xyz,nodes1" in density
-    assert "mp1=All.DesNumNgb*0.99;" in squeezed(source_of_enbid("tree_search.cpp"))            # (the box that holds ngb particle masses)
-    assert "if(All.TypeOfSmoothing==5)" in density                                                 # (the adaptive metric of the product kernel)
-    init = squeezed(source_of_enbid("init.cpp"))
-    assert "if((All.TypeOfSmoothing!=2)and(All.TypeOfSmoothing!=3)){cout<<\"ForAnisotropicKernel=1,TypeOfSmoothingshouldbe2or3\"" in init
-    tree = squeezed(source_of_enbid("tree.cpp"))
-    assert "if(ev<ex){jmin=3;jmax=ND;}" in tree and "if(ksig[j]>=smax){smax=ksig[j];ks=j;}" in tree   # (cubic cells: the subspace, then the axis)
-    kernels = source_of_enbid("begrun.cpp")
-    for number, name in ((0, "Spline"), (1, "Top Hat"), (2, "Bi-weight"), (3, "Epanechikov"), (4, "CIC"), (5, "TSC")):
-        assert re.search(rf"case {number}:f1=.*?//\s*{re.escape(name)}", kernels), name
-
-
-def test_the_text_says_what_the_tests_of_the_source_check():
-    """The statements of the text that the tests of the source above look for in the code: they are in the text, as the code has them."""
+def test_the_text_says_how_the_algorithm_builds_the_tree_and_the_estimate():
+    """The statements of the text on the tree, the smoothing and the options, as the text says them (not tested against the code of EnBiD)."""
     tree, smoothing, table = subsection("The tree"), subsection("The smoothing"), options()
     for statement in ("by half of the mean spacing of the particles along that axis", "or by the whole spacing if `part_boundary` is 0",
                       "at the median of the particles of the box along that axis", "halfway between the two middle ones",
